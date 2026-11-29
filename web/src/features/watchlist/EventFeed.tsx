@@ -9,7 +9,7 @@ import { Dots, Sparkline } from "../../shared/viz";
 import { Confirmation, PriorityBadge } from "../../shared/badges";
 
 const latestAt = (c: S["CompanyCard"]) =>
-  c.events[0] ? c.events[0].updates[c.events[0].updates.length - 1].published_at : c.latest_news?.published_at;
+  c.events[0] ? c.events[0].last_update_at : c.latest_news?.published_at;
 
 function dayHeading(iso: string): string {
   const d = new Date(iso), today = new Date();
@@ -78,7 +78,7 @@ function Row({ c, starred, onStar }: { c: S["CompanyCard"]; starred: boolean; on
 function EventCells({ c, e }: { c: S["CompanyCard"]; e: S["EventCard"] }) {
   const t = tone(e.tone);
   const move = e.stock_move ?? e.move_so_far;
-  const updated = e.updates[e.updates.length - 1].published_at;
+  const updated = e.last_update_at;
   return (
     <>
       <div className="f-event">

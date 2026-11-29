@@ -21,7 +21,7 @@ export const level = (id: string): Level => LEVELS.find((l) => l.id === id) ?? L
 /** Events in priority order (by LEVELS), newest update first within a level. */
 export function byPriority(companies: S["CompanyCard"][]) {
   const rank = (id: string) => LEVELS.findIndex((l) => l.id === id);
-  const last = (e: S["EventCard"]) => e.updates[e.updates.length - 1].published_at;
+  const last = (e: S["EventCard"]) => e.last_update_at;
   return companies.flatMap((c) => c.events.map((e) => ({ c, e })))
     .sort((a, b) => rank(a.e.priority) - rank(b.e.priority) || last(b.e).localeCompare(last(a.e)));
 }

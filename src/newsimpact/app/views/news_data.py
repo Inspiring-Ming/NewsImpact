@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from newsimpact.app.following import followed_companies
 from newsimpact.app.views import snapshot
-from newsimpact.app.views.companies import CompanyCard, EventCard, source_names
+from newsimpact.app.views.companies import CompanyCard, EventCard, newest_update, source_names
 
 if TYPE_CHECKING:
     from newsimpact.app.wiring import Services
@@ -30,8 +30,8 @@ class SnapshotNewsData:
     def events(self, ticker: str | None, days: int) -> list[dict[str, Any]]:
         since = datetime.now(UTC) - timedelta(days=days)
         rows = [(c, e) for c in self._cards(ticker) for e in c.events
-                if e.updates and e.updates[-1].published_at >= since]  # fmt: skip
-        rows.sort(key=lambda ce: ce[1].updates[-1].published_at, reverse=True)
+                if e.updates and e.last_update_at >= since]  # fmt: skip
+        rows.sort(key=lambda ce: ce[1].last_update_at, reverse=True)
         return [_summary(c, e) for c, e in rows]
 
     def event(self, event_id: str) -> dict[str, Any] | None:
@@ -79,7 +79,7 @@ def _summary(c: CompanyCard, e: EventCard) -> dict[str, Any]:
     return {
         "event_id": e.event_id, "company": c.name, "ticker": c.ticker,
         "event": f"{e.event_type} ({e.reading})" if e.reading else e.event_type,
-        "latest_update": e.updates[-1].title, "date": e.updates[-1].published_at.date().isoformat(),
+        "latest_update": newest_update(e).title, "date": e.last_update_at.date().isoformat(),
         "headline": e.latest_headline, "confirmed": e.verified, "sources": e.sources,
         "stock_vs_index": _move(c, e), "priority": e.priority,
     }  # fmt: skip

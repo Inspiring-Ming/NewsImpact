@@ -820,6 +820,12 @@ export interface components {
              * @description the latest update is hedged or rumoured
              */
             is_rumour: boolean;
+            /**
+             * Last Update At
+             * Format: date-time
+             * @description when the newest update was published
+             */
+            last_update_at: string;
             /** Latest Headline */
             latest_headline: string;
             /** Latest Source */

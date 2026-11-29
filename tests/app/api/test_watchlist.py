@@ -37,3 +37,11 @@ def test_events_carry_a_small_price_line_from_before_the_event(site: TestClient)
     e = lines[0]
     assert 0 < e["spark_event_at"] < len(e["spark"])  # a few closes before the event day
     assert e["spark"][e["spark_event_at"] - 1] == 0  # the close before the event is the zero line
+
+
+def test_a_companys_events_come_newest_first(site: TestClient) -> None:
+    for company in site.get("/v1/watchlist").json()["companies"]:
+        newest = [e["last_update_at"] for e in company["events"]]
+        assert newest == sorted(newest, reverse=True), company["ticker"]
+        for e in company["events"]:  # the newest update, whatever order reports arrived in
+            assert e["last_update_at"] == max(u["published_at"] for u in e["updates"])

@@ -35,7 +35,7 @@ from newsimpact.alerts.models import EventSnapshot
 from newsimpact.app import following
 from newsimpact.app.views import snapshot
 from newsimpact.app.views.briefs import ai_brief, facts_key
-from newsimpact.app.views.companies import brief_facts
+from newsimpact.app.views.companies import brief_facts, newest_update
 from newsimpact.app.wiring import Services
 
 log = logging.getLogger(__name__)
@@ -85,7 +85,7 @@ def send_alerts(svc: Services) -> None:
     snapshots = [
         EventSnapshot(event_id=e.event_id, ticker=c.ticker, company=c.name, event_type=e.event_type,
                       confirmed=e.verified, updates=len(e.updates),
-                      latest_update=e.updates[-1].title if e.updates else "",
+                      latest_update=newest_update(e).title if e.updates else "",
                       headline=e.latest_headline, article_url=e.latest_url,
                       stock_move=e.stock_move, unusual=e.stock_move_unusual,
                       index_name=c.index_name, brief=e.brief,

@@ -183,7 +183,7 @@ def how_it_works(svc: Services, snap: Snapshot) -> HowItWorksPage:
     raw = json.loads((svc.settings.reference_dir / "methodology.json").read_text())
     enabled = {s.source_id: s.enabled for s in svc.sources.listed()}
     since = datetime.now(UTC) - timedelta(days=int(raw["pages"]["window_days"]))
-    recent = [e for c in snap.companies for e in c.events if e.updates[-1].published_at >= since]
+    recent = [e for c in snap.companies for e in c.events if e.last_update_at >= since]
     return HowItWorksPage(
         settings=raw, event_types=tuple(svc.playbooks.playbooks()),
         source_priors={t.value: SourcePrior(start=m, why=PRIOR_WHY[t])

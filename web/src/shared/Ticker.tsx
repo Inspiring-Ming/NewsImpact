@@ -13,7 +13,7 @@ export function Ticker({ refreshKey }: { refreshKey: number }) {
   const data = page.data?.companies;
   const items = (data ?? [])
     .flatMap((c) => c.events.map((e) => {
-      const at = Math.max(...e.updates.map((u) => Date.parse(u.published_at)));
+      const at = Date.parse(e.last_update_at);
       const move = e.stock_move ?? (e.stock_move_status === "pending" ? e.move_so_far : null);
       return { c, e, at, move, provisional: e.stock_move == null && move != null };
     }))

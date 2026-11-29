@@ -101,7 +101,7 @@ export function KpiDetail({ kpi, companies, newsCompanies, news, narrowed }: {
   const sourceOrder = [...(news?.source_order ?? [])];
   const overview = narrowed ? null : news;
   const all: Ev[] = companies.flatMap((c) => c.events.map((e) => ({ c, e })));
-  const lastUpdate = (e: S["EventCard"]) => e.updates[e.updates.length - 1].published_at;
+  const lastUpdate = (e: S["EventCard"]) => e.last_update_at;
   if (kpi === "events") {
     const days = Array.from({ length: 7 }, (_, i) => new Date(Date.now() - (6 - i) * 86_400_000).toISOString().slice(0, 10));
     const week = all.filter(({ e }) => lastUpdate(e).slice(0, 10) >= days[0]).sort((a, b) => lastUpdate(b.e).localeCompare(lastUpdate(a.e)));

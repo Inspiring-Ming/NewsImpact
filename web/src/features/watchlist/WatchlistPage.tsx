@@ -51,7 +51,7 @@ export function WatchlistPage({ refreshKey }: { refreshKey: number }) {
     .sort((a, b) => SORTS[sort].key(b) - SORTS[sort].key(a)), [all, view, starred, market, sector, query, sort]);
   const events = rows.flatMap((c) => c.events);
   const weekAgo = Date.now() - 7 * 86_400_000;
-  const thisWeek = events.filter((e) => Date.parse(e.updates[e.updates.length - 1].published_at) >= weekAgo);
+  const thisWeek = events.filter((e) => Date.parse(e.last_update_at) >= weekAgo);
   const verifiedWeek = thisWeek.filter((e) => e.verified).length;
   const unusual = events.filter((e) => e.stock_move_unusual).length;
   const biggest = rows.flatMap((c) => c.events.filter((e) => e.stock_move != null).map((e) => ({ c, e })))

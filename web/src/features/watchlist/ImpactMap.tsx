@@ -14,7 +14,7 @@ const RECENT_DAYS = 30; // matches the shortest event window (earnings, job cuts
 const DAY = 86_400_000;
 // "Alphabet (Google)" -> "Alphabet": labels stay short; the tooltip has the full name.
 const shortName = (name: string) => name.replace(/\s*\(.*\)$/, "");
-const lastUpdate = (e: S["EventCard"]) => Math.max(...e.updates.map((u) => Date.parse(u.published_at)));
+const lastUpdate = (e: S["EventCard"]) => Date.parse(e.last_update_at);
 
 interface Dot { c: S["CompanyCard"]; e: S["EventCard"] }
 

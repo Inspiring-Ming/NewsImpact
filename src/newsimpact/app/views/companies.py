@@ -58,6 +58,7 @@ class EventCard(Model):
         "'worse than expected', or 'mixed' when the reports disagree",
     )
     updates: tuple[UpdateItem, ...]
+    last_update_at: datetime = Field(description="when the newest update was published")
     latest_headline: str
     latest_source: str
     latest_url: str = Field(description="link to the original article")
@@ -158,7 +159,7 @@ def companies(svc: Services, by_ticker: dict[str, list[Article]]) -> list[Compan
 
     def latest(c: CompanyCard) -> float:  # newest update of any event
         if c.events:
-            return max(e.updates[-1].published_at for e in c.events).timestamp()
+            return max(e.last_update_at for e in c.events).timestamp()
         return c.latest_news.published_at.timestamp() if c.latest_news else 0.0
 
     return sorted(cards, key=lambda c: (not c.events, -latest(c), c.name))
@@ -170,6 +171,11 @@ EXPECTED_WORDS = {
     "flat": "no unusual move",
     "uncertain": "a larger move than usual, either way",
 }
+
+
+def newest_update(e: EventCard) -> UpdateItem:
+    """The most recent update (reports can arrive out of order, so not simply the last)."""
+    return max(e.updates, key=lambda u: u.published_at)
 
 
 def brief_facts(c: CompanyCard, e: EventCard) -> dict[str, object]:
@@ -196,7 +202,7 @@ def brief_facts(c: CompanyCard, e: EventCard) -> dict[str, object]:
         "company": c.name, "ticker": c.ticker, "sector": c.sector, "event_type": e.event_type,
         "reading": e.reading,
         "updates": [f"{u.published_at:%-d %b}: {u.title}" for u in e.updates],
-        "latest_update": e.updates[-1].title if e.updates else e.event_type,
+        "latest_update": newest_update(e).title if e.updates else e.event_type,
         "headline": e.latest_headline, "confirmed": e.verified,
         "sources": list(e.source_names), "rumour": e.is_rumour, "market": market,
         "volume": f"{e.volume_ratio:.1f}x a normal day" if e.volume_ratio else None,
@@ -222,7 +228,7 @@ def _with_guidance(svc: Services, cards: list[CompanyCard]) -> list[CompanyCard]
         events = []
         for e in c.events:
             level, reason = priority(confirmed=e.verified, unusual=e.stock_move_unusual,
-                                     last_update=e.updates[-1].published_at, now=now)  # fmt: skip
+                                     last_update=e.last_update_at, now=now)  # fmt: skip
             e = e.model_copy(update={
                 "priority": level, "priority_reason": reason,
                 "record": _without(records.get((e.event_type, e.expectation.label)), e, svc, cards)
@@ -330,10 +336,10 @@ def _company_card(
         latest_news=NewsItem(title=latest.title, url=latest.url,
                              source=names.get(latest.source_id, latest.source_id),
                              published_at=latest.published_at) if latest else None,
-        # Lead with verified news, then the most recent: a single-source misreading
-        # must not hide a confirmed event.
-        events=tuple(sorted(events, key=lambda e: (e.verified, e.updates[-1].published_at),
-                            reverse=True)),
+        # Newest first: what changed most recently is what a reader needs. (Confirmed events
+        # stand out by their priority and mark; ranking them first kept old confirmed news on
+        # top of new events, so a company looked stale. Ties: confirmed first.)
+        events=tuple(sorted(events, key=lambda e: (e.last_update_at, e.verified), reverse=True)),
     )  # fmt: skip
 
 
@@ -491,6 +497,7 @@ def _event_card(
                              if d >= svc.market.event_day(storyline.ticker, first_at)), None)
         if vs_index and svc.market else None,
         event_type=(playbook.title if playbook and playbook.title else storyline.theme),
+        last_update_at=max(st.published_at for st in a.stages),
         updates=tuple(
             UpdateItem(title=title(st.stage_name), published_at=st.published_at,
                        articles=tuple(_news(articles[r.article_id], names)
