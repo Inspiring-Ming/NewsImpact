@@ -1,5 +1,6 @@
-"""Sign-in on the API: every /v1 route needs a user, admin routes need an admin,
-and each user has their own followed companies."""
+"""/v1/account and sign-in (routes/account.py, api/auth.py): every /v1 route needs a user,
+admin routes need an admin, each person stars their own companies, and a public demo lets
+visitors read while only the owner changes things."""
 
 from dataclasses import replace
 
@@ -75,8 +76,6 @@ def test_a_public_demo_lets_everyone_read_and_only_the_owner_change_things() -> 
     assert client.post("/v1/account/alerts/test").status_code == 403
     assert client.get("/v1/account", headers=owner).json()["admin"] is True
     assert client.put("/v1/account/starred/GLBX", headers=owner).json() == ["GLBX"]
-    big = client.get("/v1/watchlist", headers={"Accept-Encoding": "gzip"})
-    assert big.headers.get("content-encoding") == "gzip" or len(big.content) < 1000
     with pytest.raises(ValueError, match="at least 24"):
         build_services(
             Settings(env="test", profile="demo", auth="demo", admin_token=SecretStr("short"))

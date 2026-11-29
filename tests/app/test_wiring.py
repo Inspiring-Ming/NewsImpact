@@ -1,4 +1,5 @@
-"""Plug-in tables and round steps: adding one is one entry, and wrong names fail clearly."""
+"""Wiring (app/wiring/): plug-in tables and round steps - adding one is one entry, and
+wrong names fail clearly."""
 
 import pytest
 

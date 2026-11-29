@@ -139,7 +139,7 @@ Reading order for a newcomer: `__init__.py` → `models.py` → `service.py`.
 | Add a module | New folder with the files above (copy `alerts/` as the smallest example); add it to the two import-linter lists in `pyproject.toml`; build it in `app/wiring/__init__.py`. Its events are exported automatically. | new module |
 | **Add a sign-in provider** (Amazon Cognito) | `identity/adapters/cognito.py` (verify the sign-in token, read the user's id, email and groups), one entry in `AUTH` (`app/wiring/plugins.py`), then `NI_AUTH=cognito`. Followed companies and alerts are already per user. | 1 file + 1 line |
 | **Add an alert channel** (email, Slack) | One `Notifier` adapter in `alerts/adapters/`, one entry in `NOTIFIERS` (`app/wiring/plugins.py`); every configured channel is used | 1 file + 1 line |
-| Change what counts as urgent, or the checklist | `app/views/guidance.py` (small, documented rules; tests in `tests/app/test_views.py`) | rules only |
+| Change what counts as urgent, or the checklist | `app/views/guidance.py` (small, documented rules; tests in `tests/app/views/test_guidance.py`) | rules only |
 | Change the brief | the prompt and checks in `app/views/briefs.py`; the facts it may use in `brief_facts` (`app/views/companies.py`) | 1 file |
 | **Add a website page** | A folder in `web/src/features/`, one entry in `web/src/routes.tsx`, its styles as one group in `web/src/styles.css`; new words get a definition in `TERMS` (`shared/labels.ts`) | new folder + 1 line |
 | **Add API endpoints** for a feature | `app/api/routes/<feature>.py` with `router(api)`, one entry in `ROUTES` (`app/api/__init__.py`); then `make contracts` regenerates the website's typed client | 1 file + 1 line |
@@ -160,9 +160,9 @@ thing you changed:
 | a rule in a module (`logic.py`) | `tests/<module>/test_logic.py` | pure functions, no I/O |
 | a module's workflow (`service.py`) | `tests/<module>/test_service.py` | in-memory adapters |
 | an adapter (`adapters/<tech>.py`) | `tests/<module>/test_adapters.py` (or `test_<tech>.py`) | fake network (`httpx.MockTransport`) or a temp SQLite file |
-| a plug-in table, a round step | `tests/app/test_plugins.py`, `tests/app/test_monitor.py` | names and order |
-| who is followed (`app/following.py`) | `tests/app/test_following.py`, `tests/app/test_views.py` | the rule, pure |
-| an API route or a view | `tests/app/test_api.py`, `tests/app/test_views.py` | the demo profile through the real wiring |
+| a plug-in table, a round step | `tests/app/test_wiring.py`, `tests/app/test_monitor.py` | names and order |
+| who is followed (`app/following.py`) | `tests/app/test_following.py` | the rule, pure |
+| an API route or a view | `tests/app/api/test_<route>.py`, `tests/app/views/test_<view>.py` (one per file; `tests/app/conftest.py` gives a demo site) | the demo profile through the real wiring |
 | reference data | `tests/e2e/test_reference_data.py` | the real files load and agree |
 | the reading chain | `tests/semantics/test_evaluation.py` | the quality gate on `data/eval/` |
 

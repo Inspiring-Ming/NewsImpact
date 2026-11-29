@@ -175,7 +175,7 @@ Every module has the same files, so each reads the same way:
 |---|---|
 | `data/reference/` | the real curated data: `sources.json`, `universe.json` (S&P 500 + ASX 200 members, generated), `entities.json` (how the news writes names; companies outside the indexes with a `why`; `ambiguous_names`), `taxonomy.json`, `playbooks.json`, `methodology.json`, `llm_models.json`, each value with its reason |
 | `data/demo/`, `data/eval/` | fictional demo data; hand-labelled sentences for the accuracy check |
-| `tests/` | mirrors `src/`: `tests/<module>/`, `tests/app/` (API, views, plug-ins, monitor, following, sign-in), `tests/e2e/` (whole pipeline, real reference data); `conftest.py` keeps tests offline and away from `.env` |
+| `tests/` | mirrors `src/`: `tests/<module>/`; `tests/app/` mirrors `app/`: `api/test_<route>.py` (one per route file: watchlist, event, how_it_works, account, monitor, assistant, data, site), `views/test_<view>.py` (guidance, briefs, snapshot, news_data), and `test_monitor.py`, `test_following.py`, `test_wiring.py`, `test_mcp.py`, `test_logs.py`; `tests/app/conftest.py` gives each page test a fresh demo site; `tests/e2e/` (whole pipeline, real reference data); `tests/conftest.py` keeps tests offline and away from `.env` |
 | `schemas/events/` | generated JSON Schemas of every event (for services in other languages) |
 | `scripts/` | export the event schemas and the OpenAPI document; `refresh_universe.py` rebuilds `universe.json` (quarterly) |
 | `.github/` | CI (five jobs, one per kind of risk) and Dependabot |
@@ -193,17 +193,17 @@ the design is being stretched: write an ADR first.
 | add a company outside the indexes | an entry in `data/reference/entities.json` with a `why` (ignored without one) | same |
 | fix how the news writes a name | its `aliases` / `exact_case_aliases` in `entities.json`; an index member's name that is also a word in `ambiguous_names` | same |
 | refresh the index lists | `make universe` (runs `scripts/refresh_universe.py`; quarterly, after the index reviews); review the diff of `universe.json` | `tests/e2e/test_reference_data.py` |
-| change who is followed | `methodology.json` → following (numbers, with reasons); the rule in `app/following.py` | `tests/app/test_following.py`, `tests/app/test_views.py` |
+| change who is followed | `methodology.json` → following (numbers, with reasons); the rule in `app/following.py` | `tests/app/test_following.py` |
 | detect a new kind of event | `taxonomy.json` (words) + `playbooks.json` (updates, expected reactions per case, `absorbs`, research, what to watch) | `tests/semantics/`, `data/eval/` |
-| use a new technology (feed kind, price vendor, storage, AI provider, sign-in, alert channel) | its adapter in the owning module's `adapters/` + one entry in `app/wiring/plugins.py` | `tests/<module>/` for the adapter, `tests/app/test_plugins.py` |
-| add a step to the hourly round | a function in `app/monitor.py` + one line in `ROUND` | `tests/app/test_monitor.py`, `test_plugins.py` |
-| add API endpoints | `app/api/routes/<area>.py` + one entry in `ROUTES`; `make contracts` | `tests/app/test_api.py` |
-| show new data on the website | the view in `app/views/`, the page in `web/src/features/`, words in `shared/labels.ts`; `make contracts` | `tests/app/test_views.py` |
+| use a new technology (feed kind, price vendor, storage, AI provider, sign-in, alert channel) | its adapter in the owning module's `adapters/` + one entry in `app/wiring/plugins.py` | `tests/<module>/` for the adapter, `tests/app/test_wiring.py` |
+| add a step to the hourly round | a function in `app/monitor.py` + one line in `ROUND` | `tests/app/test_monitor.py`, `test_wiring.py` |
+| add a page or API endpoints | `app/api/routes/<page>.py` + `app/views/<page>.py` + one entry in `ROUTES`; `make contracts` | `tests/app/api/test_<page>.py` |
+| show new data on the website | the view in `app/views/`, the page in `web/src/features/`, words in `shared/labels.ts`; `make contracts` | `tests/app/api/test_<page>.py`, `tests/app/views/` |
 | add a website page | `web/src/features/<page>/` + one entry in `routes.tsx` + a style group | build (`make web-build`) |
-| give the AI (website "Ask NewsImpact" and MCP) a new lookup | one `tool(...)` entry in `assistant/logic.py` `toolbox`, its data in `views/news_data.py` (NewsData port) | `tests/assistant/`, `tests/app/test_assistant_api.py` |
+| give the AI (website "Ask NewsImpact" and MCP) a new lookup | one `tool(...)` entry in `assistant/logic.py` `toolbox`, its data in `views/news_data.py` (NewsData port) | `tests/assistant/`, `tests/app/api/test_assistant.py`, `tests/app/views/test_news_data.py`, `tests/app/test_mcp.py` |
 | add a business module | copy `alerts/` (smallest), add it to the two lists in `pyproject.toml` (import rules), build it in `app/wiring/__init__.py` | `tests/<module>/` |
 | change a rule or threshold | `logic.py` of the module, or `methodology.json` with its reason; bump `MODEL_VERSION` | the module's `test_logic.py` |
-| **remove** a technology | delete its adapter and its table entry | `test_plugins.py` |
+| **remove** a technology | delete its adapter and its table entry | `test_wiring.py` |
 | **remove** a step, route or page | delete its function/file and its one line (`ROUND`, `ROUTES`, `routes.tsx`) | the matching tests |
 | **remove** a module | delete its folder and tests, its lines in `pyproject.toml`, its build lines in `wiring/__init__.py`, any route or step that calls it; `make contracts` | `make check` |
 
