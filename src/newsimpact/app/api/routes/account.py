@@ -36,19 +36,19 @@ def router(api: ApiContext) -> APIRouter:
 
     @r.get("/v1/account/starred", response_model=list[str])
     def starred(user: Annotated[User, signed_in]) -> list[str]:
-        return sorted(svc.alerts.followed(user.user_id))
+        return sorted(svc.alerts.starred(user.user_id))
 
     @r.put("/v1/account/starred/{ticker}", response_model=list[str])
     def star(ticker: str, user: Annotated[User, member]) -> list[str]:
         if ticker not in {c.ticker for c in svc.companies}:
             raise HTTPException(404, "unknown company")
-        svc.alerts.follow(user.user_id, ticker, True)
-        return sorted(svc.alerts.followed(user.user_id))
+        svc.alerts.star(user.user_id, ticker, True)
+        return sorted(svc.alerts.starred(user.user_id))
 
     @r.delete("/v1/account/starred/{ticker}", response_model=list[str])
     def unstar(ticker: str, user: Annotated[User, member]) -> list[str]:
-        svc.alerts.follow(user.user_id, ticker, False)
-        return sorted(svc.alerts.followed(user.user_id))
+        svc.alerts.star(user.user_id, ticker, False)
+        return sorted(svc.alerts.starred(user.user_id))
 
     @r.post("/v1/account/alerts/test")
     def alerts_test(user: Annotated[User, member]) -> dict[str, str]:

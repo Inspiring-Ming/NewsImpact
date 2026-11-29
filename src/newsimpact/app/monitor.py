@@ -4,6 +4,8 @@ ROUND lists the steps in order; each is one small function. To add a step,
 write the function and add one line to ROUND. Each step can also run alone
 (`run_step`), e.g. as its own cloud function later.
 
+  retry_failed   deliver again the messages a module failed on (a timeout, a locked file);
+                 one failing RETRY_ATTEMPTS rounds in a row waits for an admin's replay
   collect        read every enabled source (oldest first)
   follow         decide which companies we follow from who the news names (app/following.py);
                  newly followed ones have their recent articles read by the AI
@@ -14,7 +16,7 @@ write the function and add one line to ROUND. Each step can also run alone
   briefs         three-line AI briefs for events whose facts changed
   publish        compute what the pages show once, store it with its time and analysis
                  version, and log companies with no news in the coverage window
-  alerts         tell followers what changed (Discord, ...)
+  alerts         tell people what changed for their starred companies (Discord, ...)
 
 Where rounds come from is a deployment choice, not business logic: the web
 server runs them every NI_MONITOR_EVERY_MINUTES (and on "Update now"); on AWS,
@@ -24,10 +26,12 @@ so state survives restarts.
 
 from __future__ import annotations
 
+import fcntl
 import logging
 import threading
 import time
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -62,13 +66,13 @@ def update_track_records(svc: Services) -> None:
         svc.reliability.set_corroboration(r.source_id, r.confirmed, r.unconfirmed * weight)
 
 
-def write_briefs(svc: Services) -> int:
+def write_briefs(svc: Services, window: snapshot.Window | None = None) -> int:
     """AI briefs for events whose facts changed (views/briefs.py); returns how many were written.
     Without a language model, pages use the rules brief and nothing is stored."""
     if svc.llm is None:
         return 0
     written = 0
-    for c in snapshot.current_cards(svc):
+    for c in (window or snapshot.read_window(svc)).cards:
         for e in c.events:
             facts = brief_facts(c, e)
             stored = svc.briefs.get(e.event_id)
@@ -105,6 +109,18 @@ class RoundState:
     new_by_source: dict[str, int] = field(default_factory=dict)
     from_follow_up: int = 0
     assessments_updated: int = 0
+    window: snapshot.Window | None = None  # read by the briefs step, published as it is
+
+
+# A temporary failure (AI or vendor timeout) clears within a round or two; a message
+# failing three rounds in a row is likely a bug, kept for POST /v1/monitor/replay after a fix.
+RETRY_ATTEMPTS = 3
+
+
+def _retry_failed(svc: Services, r: RoundState) -> None:
+    delivered, failing = svc.bus.replay(max_attempts=RETRY_ATTEMPTS)
+    if delivered or failing:
+        log.info("failed messages", extra={"delivered": delivered, "still_failing": failing})
 
 
 def _collect(svc: Services, r: RoundState) -> None:
@@ -137,11 +153,16 @@ def _assess(svc: Services, r: RoundState) -> None:
 
 
 def _briefs(svc: Services, r: RoundState) -> None:
-    write_briefs(svc)
+    if svc.llm is None:
+        return  # rules briefs only: the publish step reads the window itself
+    window = snapshot.read_window(svc)
+    if write_briefs(svc, window):
+        window = window.with_fresh_briefs(svc)
+    r.window = window  # publish uses these cards instead of building them again
 
 
 def _publish(svc: Services, r: RoundState) -> None:
-    snap = snapshot.publish(svc)
+    snap = snapshot.publish(svc, r.window)
     gaps = [c.ticker for c in snap.coverage if c.status == "gap"]
     if gaps:
         log.warning("companies with no news", extra={"days": snap.coverage_window_days,
@@ -153,6 +174,7 @@ def _alerts(svc: Services, r: RoundState) -> None:
 
 
 ROUND: tuple[tuple[str, Callable[[Services, RoundState], None]], ...] = (
+    ("retry_failed", _retry_failed),
     ("collect", _collect),
     ("follow", _follow),
     ("follow_up", _follow_up),
@@ -197,6 +219,27 @@ def run_step(svc: Services, name: str) -> None:
     dict(ROUND)[name](svc, RoundState())
 
 
+@contextmanager
+def _only_process(svc: Services) -> Iterator[bool]:
+    """A lock file next to the database: a second server started on the same file (by mistake,
+    or during a redeploy) skips its rounds instead of running every step twice. The lock goes
+    with the process, so a crash never leaves it stuck. In memory there is nothing to share."""
+    if svc.settings.store != "sqlite":
+        yield True
+        return
+    path = svc.settings.db_path.with_name(svc.settings.db_path.name + ".round.lock")
+    with path.open("w") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
+
+
 class BackgroundMonitor:
     """Runs rounds on a timer inside the web server; one round at a time."""
 
@@ -216,8 +259,12 @@ class BackgroundMonitor:
     def stop(self) -> None:
         self._stop.set()
 
-    def run_now(self) -> RoundResult:
-        with self._lock:
+    def run_now(self) -> RoundResult | None:
+        """One round now; None if another process is running one on the same database."""
+        with self._lock, _only_process(self._svc) as alone:
+            if not alone:
+                log.warning("round skipped: another process is running one")
+                return None
             self.last = run_round(self._svc)
             return self.last
 

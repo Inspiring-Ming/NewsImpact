@@ -14,6 +14,8 @@ import sqlite3
 import threading
 from pathlib import Path
 
+from newsimpact.shared.bus import DeadLetter
+
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents (
     collection TEXT NOT NULL,
@@ -103,3 +105,19 @@ class Collection:
         order = "DESC" if newest_first else "ASC"
         sql = f"SELECT doc FROM documents WHERE {where} ORDER BY at {order}, key LIMIT {int(limit)}"  # noqa: S608 - no user input in the SQL text
         return [r[0] for r in self._db.execute(sql, params)]
+
+
+class SqliteDeadLetters:
+    """Dead letters of the event bus, kept across restarts (bus.DeadLetterStore)."""
+
+    def __init__(self, db: Database) -> None:
+        self._c = db.collection("dead_letters")
+
+    def put(self, letter: DeadLetter) -> None:
+        self._c.put(letter.key, letter.model_dump_json())
+
+    def all(self) -> list[DeadLetter]:
+        return [DeadLetter.model_validate_json(d) for d in self._c.find()]
+
+    def remove(self, letter: DeadLetter) -> None:
+        self._c.delete(letter.key)

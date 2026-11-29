@@ -26,9 +26,17 @@ from newsimpact.alerts.adapters.memory import InMemoryAlertState
 from newsimpact.alerts.adapters.sqlite import SqliteAlertState
 from newsimpact.alerts.ports import AlertState, Notifier
 from newsimpact.app.config import Settings
-from newsimpact.app.following import FollowingStore, InMemoryFollowing, SqliteFollowing
-from newsimpact.app.views.briefs import BriefStore, InMemoryBriefs, SqliteBriefs
-from newsimpact.app.views.snapshot import InMemorySnapshots, SnapshotStore, SqliteSnapshots
+from newsimpact.app.following import FollowingStore
+from newsimpact.app.stores import (
+    InMemoryBriefs,
+    InMemoryFollowing,
+    InMemorySnapshots,
+    SqliteBriefs,
+    SqliteFollowing,
+    SqliteSnapshots,
+)
+from newsimpact.app.views.briefs import BriefStore
+from newsimpact.app.views.snapshot import SnapshotStore
 from newsimpact.assistant.adapters.memory import InMemoryQuestionLog
 from newsimpact.assistant.adapters.sqlite import SqliteQuestionLog
 from newsimpact.assistant.ports import QuestionLog
@@ -53,8 +61,13 @@ from newsimpact.semantics.adapters.lexicon import (
 )
 from newsimpact.semantics.models import Taxonomy
 from newsimpact.semantics.ports import ClaimStep
-from newsimpact.shared.bus import EventBus, InMemoryEventBus
-from newsimpact.shared.sqlite import Database
+from newsimpact.shared.bus import (
+    DeadLetterStore,
+    EventBus,
+    InMemoryDeadLetters,
+    InMemoryEventBus,
+)
+from newsimpact.shared.sqlite import Database, SqliteDeadLetters
 from newsimpact.sources.adapters.fixture import FixtureFeed
 from newsimpact.sources.adapters.memory import (
     InMemoryArticleStore,
@@ -92,6 +105,7 @@ class Stores:
     snapshots: SnapshotStore
     questions: QuestionLog
     following: FollowingStore
+    dead_letters: DeadLetterStore
 
 
 @dataclass(frozen=True)
@@ -122,14 +136,16 @@ def _sqlite_stores(s: Settings) -> Stores:
     return Stores(db, SqliteArticleStore(db), SqliteSeenSources(db), SqliteWatchStore(db),
                   SqliteTrackedSources(db), SqliteEvidenceStore(db), SqliteStorylineStore(db),
                   SqliteAssessmentStore(db), SqliteAlertState(db), SqliteBriefs(db),
-                  SqliteSnapshots(db), SqliteQuestionLog(db), SqliteFollowing(db))  # fmt: skip
+                  SqliteSnapshots(db), SqliteQuestionLog(db), SqliteFollowing(db),
+                  SqliteDeadLetters(db))  # fmt: skip
 
 
 def _memory_stores(s: Settings) -> Stores:
     return Stores(None, InMemoryArticleStore(), InMemorySeenSources(), InMemoryWatchStore(),
                   InMemoryTrackedSources(), InMemoryEvidenceStore(), InMemoryStorylineStore(),
                   InMemoryAssessmentStore(), InMemoryAlertState(), InMemoryBriefs(),
-                  InMemorySnapshots(), InMemoryQuestionLog(), InMemoryFollowing())  # fmt: skip
+                  InMemorySnapshots(), InMemoryQuestionLog(), InMemoryFollowing(),
+                  InMemoryDeadLetters())  # fmt: skip
 
 
 STORES: dict[str, Callable[[Settings], Stores]] = {
@@ -137,8 +153,8 @@ STORES: dict[str, Callable[[Settings], Stores]] = {
     "sqlite": _sqlite_stores,
 }
 
-EVENT_BUSES: dict[str, Callable[[Settings], EventBus]] = {
-    "memory": lambda s: InMemoryEventBus(),
+EVENT_BUSES: dict[str, Callable[[Settings, DeadLetterStore], EventBus]] = {
+    "memory": lambda s, letters: InMemoryEventBus(dead_letters=letters),
 }
 
 

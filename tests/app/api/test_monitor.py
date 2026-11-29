@@ -15,3 +15,8 @@ def test_the_status_says_what_it_reads_and_spends(site: TestClient) -> None:
     status = site.get("/v1/monitor").json()
     assert status["articles"] == 10 and status["llm"] == "off" and status["profile"] == "demo"
     assert status["market_data"] == "synthetic demo prices" and status["events_open"] >= 1
+
+
+def test_failed_messages_are_counted_and_an_admin_can_replay_them(site: TestClient) -> None:
+    assert site.get("/v1/monitor").json()["failed_messages"] == 0
+    assert site.post("/v1/monitor/replay").json() == {"delivered": 0, "still_failing": 0}

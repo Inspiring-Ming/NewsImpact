@@ -12,7 +12,7 @@ from pydantic import Field
 from newsimpact.app.views.companies import CompanyCard, source_names
 from newsimpact.shared.events import Model
 
-if TYPE_CHECKING:  # type hints only: the wiring imports the views' stores
+if TYPE_CHECKING:  # type hints only: the wiring imports app/stores.py, which imports the views
     from newsimpact.app.wiring import Services
 
 

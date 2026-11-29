@@ -28,7 +28,7 @@ class Playbooks(Protocol):
 
 
 class AssessmentStore(Protocol):
-    """Every assessment ever made (history shows how evidence matured)."""
+    """The latest assessment per event (adapters may also keep recent history)."""
 
     def add(self, assessment: Assessment) -> None: ...
     def latest(self, storyline_id: str) -> Assessment | None: ...

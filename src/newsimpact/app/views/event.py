@@ -3,17 +3,16 @@ the event card (from the snapshot), its updates, the reaction check, and the pri
 
 from __future__ import annotations
 
-from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from newsimpact.app.views import snapshot
-from newsimpact.app.views.companies import CompanyCard
+from newsimpact.app.views.companies import CompanyCard, price_path
 from newsimpact.market.models import PricePath
 from newsimpact.shared.events import Model
 from newsimpact.storylines.models import Storyline
 from newsimpact.validation.models import Assessment
 
-if TYPE_CHECKING:  # type hints only: the wiring imports the views' stores
+if TYPE_CHECKING:  # type hints only: the wiring imports app/stores.py, which imports the views
     from newsimpact.app.wiring import Services
 
 
@@ -32,16 +31,3 @@ def event_page(svc: Services, event_id: str) -> EventPage | None:
     assessment = svc.validation.latest(event_id) or svc.validation.assess(storyline)
     return EventPage(company=company, storyline=storyline, assessment=assessment,
                      prices=price_path(svc, storyline))  # fmt: skip
-
-
-def price_path(svc: Services, storyline: Storyline) -> PricePath | None:
-    """Stock vs its index from a month before the event to a few weeks after (rebased to 100)."""
-    if svc.market is None:
-        return None
-    first = min(e.published_at for e in storyline.events).date()
-    last = max(e.published_at for e in storyline.events).date()
-    try:
-        return svc.market.price_path(storyline.ticker, first - timedelta(days=30),
-                                     last + timedelta(days=20))  # fmt: skip
-    except ValueError:
-        return None

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 
 from newsimpact.semantics.logic import DealRole, deal_role
@@ -12,6 +13,9 @@ from newsimpact.shared.events import EventEnvelope
 from newsimpact.sources.models import Article, ArticleIngested
 
 EVENT_SOURCE = "/semantics"
+
+
+NAMED_KEPT = 50_000
 
 
 class SemanticsService:
@@ -35,6 +39,7 @@ class SemanticsService:
         self._extractor = extractor
         self._steps = tuple(steps)
         self._resolver = resolver
+        self._named: OrderedDict[str, frozenset[str]] = OrderedDict()
         bus.subscribe(ArticleIngested.EVENT_TYPE, self.on_article_ingested)
 
     @property
@@ -65,10 +70,21 @@ class SemanticsService:
                     None)  # fmt: skip
 
     def mentioned_tickers(self, article: Article) -> set[str]:
-        """Companies the article names. Free: name matching only, no analysis or LLM calls."""
+        """Companies the article names. Free: name matching only, no analysis or LLM calls.
+
+        Remembered per article (its text never changes): each round asks for the same
+        articles three times (following, briefs, pages). Up to NAMED_KEPT articles, about
+        a month of news, the pages window."""
+        key = f"{article.article_id}|{article.content_hash}"
+        if key in self._named:
+            self._named.move_to_end(key)
+            return set(self._named[key])
         found = {e.ticker or self._resolver.resolve(e.name)
                  for c in self._extractor.extract(article) for e in c.entities}  # fmt: skip
-        return {t for t in found if t}
+        self._named[key] = frozenset(t for t in found if t)
+        if len(self._named) > NAMED_KEPT:
+            self._named.popitem(last=False)
+        return set(self._named[key])
 
     def claims_for(self, article: Article) -> tuple[Claim, ...]:
         """Analyse one article without publishing (also used by reports and evaluation)."""

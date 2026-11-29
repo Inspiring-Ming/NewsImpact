@@ -18,7 +18,7 @@ Request choices and why:
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any, Literal
 
 import anthropic
@@ -75,7 +75,7 @@ class AnthropicProvider:
         )
 
     def run_tools(
-        self, request: ToolRequest, tools: Sequence[ToolSpec]
+        self, request: ToolRequest, tools: Sequence[ToolSpec], on_step: Callable[[LlmReply], None]
     ) -> tuple[str, Sequence[LlmReply], Sequence[str]]:
         calls: list[str] = []
 
@@ -110,6 +110,7 @@ class AnthropicProvider:
                                   cache_read_tokens=usage.cache_read_input_tokens or 0,
                                   cache_write_tokens=usage.cache_creation_input_tokens or 0,
                                   refused=message.stop_reason == "refusal"))  # fmt: skip
+            on_step(steps[-1])
             last = message
         # Only a finished answer counts: not a refusal, a cut-off, or a step limit hit mid-tools.
         finished = last is not None and last.stop_reason == "end_turn"

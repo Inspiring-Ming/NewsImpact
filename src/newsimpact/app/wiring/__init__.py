@@ -177,8 +177,8 @@ def _fingerprint(path: Path) -> str:
 # ------------------------------------------------------------ build
 def build_services(settings: Settings | None = None) -> Services:
     s = settings or Settings()
-    bus = pick(EVENT_BUSES, s.event_bus, "event bus")(s)
     stores = pick(STORES, s.store, "store")(s)
+    bus = pick(EVENT_BUSES, s.event_bus, "event bus")(s, stores.dead_letters)
     method = _methodology(s)
 
     registry = JsonSourceRegistry.from_file(s.profile_dir / "sources.json")

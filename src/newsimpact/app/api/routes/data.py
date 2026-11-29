@@ -10,8 +10,7 @@ from pydantic import TypeAdapter
 from newsimpact.app.api.auth import member_user
 from newsimpact.app.api.context import ApiContext
 from newsimpact.app.views import snapshot
-from newsimpact.app.views.companies import CompanyCard
-from newsimpact.app.views.event import price_path
+from newsimpact.app.views.companies import CompanyCard, price_path
 from newsimpact.app.views.how_it_works import Evaluation, SourceTrust, evaluation
 from newsimpact.market.models import PricePath
 from newsimpact.reliability.models import ReliabilityScore

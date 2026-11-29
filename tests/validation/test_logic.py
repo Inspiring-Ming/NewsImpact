@@ -59,7 +59,8 @@ def test_confidence_grows_with_independent_origins_not_copies(
             [_report(x, origin="outlet:bloomberg", kind="cites_outlet") for x in "abc"],
             "single_source",
         ),
-        ([_report("a", kind="company_statement", origin="company_statement")], "confirmed"),
+        # one outlet quoting the company is still one outlet (the website's rule, glossary)
+        ([_report("a", kind="company_statement", origin="company_statement")], "single_source"),
     ],
 )
 def test_claim_status(
@@ -134,7 +135,7 @@ def test_track_records_count_confirmed_and_old_unconfirmed_reports(
     old, fresh = T - timedelta(days=30), T - timedelta(days=1)
     a = Assessment(
         storyline_id="x", ticker="X", theme="t", status="developing", as_of=T,
-        stages=(stage([_report("a"), _report("b")], old),  # confirmed by an independent source
+        stages=(stage([_report("a"), _report("b"), _report("d", origin="a")], old),  # d copies a
                 stage([_report("a")], old),                # never confirmed, judged
                 stage([_report("c")], fresh)),             # too fresh to judge
         market_support=None, combined_reaction=None, confidence="low", conclusion="",
@@ -144,7 +145,7 @@ def test_track_records_count_confirmed_and_old_unconfirmed_reports(
     records = {r.source_id: r for r in track_records([a], T, validation_policy)}
     assert (records["a"].confirmed, records["a"].unconfirmed) == (1, 1)
     assert (records["b"].confirmed, records["b"].unconfirmed) == (1, 0)
-    assert "c" not in records
+    assert "c" not in records and "d" not in records  # a copy earns no track record
 
 
 def test_trading_days_are_counted_on_utc_dates() -> None:

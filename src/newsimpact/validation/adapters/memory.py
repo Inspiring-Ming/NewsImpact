@@ -6,13 +6,17 @@ from collections.abc import Sequence
 
 from newsimpact.validation.models import Assessment
 
+HISTORY_KEPT = 10  # as validation/adapters/sqlite.py
+
 
 class InMemoryAssessmentStore:
     def __init__(self) -> None:
         self._history: dict[str, list[Assessment]] = {}
 
     def add(self, assessment: Assessment) -> None:
-        self._history.setdefault(assessment.storyline_id, []).append(assessment)
+        history = self._history.setdefault(assessment.storyline_id, [])
+        history.append(assessment)
+        del history[:-HISTORY_KEPT]  # the same short history as the SQLite store
 
     def latest(self, storyline_id: str) -> Assessment | None:
         items = self._history.get(storyline_id)

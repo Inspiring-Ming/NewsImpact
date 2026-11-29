@@ -3,9 +3,12 @@
 
 Claim status (counted over independent ORIGINS, not outlets - copies and
 re-reports of one scoop are one origin)
-  confirmed      a filing / the company itself, or >= confirming_origins origins
+  confirmed      published by the company or a regulator, or >= confirming_origins origins
   corroborated   >= corroborating_origins origins
   single_source  otherwise
+"Confirmed" on the website, in alerts and in track records is ClaimCheck.is_confirmed: not
+single_source. Wording that only quotes the company ("X said") does not count: the
+attribution reading can be wrong, and one outlet is still one source.
 Decision verdict (expected direction vs. what the market did)
   consistent       significant move in the expected direction ("uncertain" = any direction)
   inconsistent     significant move in the opposite direction
@@ -49,9 +52,8 @@ from newsimpact.validation.models import (
     WindowCalibration,
 )
 
-MODEL_VERSION = "validation-rules-v0.6"
+MODEL_VERSION = "validation-rules-v0.7"
 AUTHORITATIVE_TYPES = frozenset({SourceType.REGULATORY_FILING, SourceType.COMPANY_PRESS_RELEASE})
-AUTHORITATIVE_ATTRIBUTION = frozenset({"company_statement", "filing"})
 MEASURED = frozenset({"consistent", "inconsistent", "not_significant"})
 
 
@@ -62,17 +64,19 @@ def track_records(
     """Per source: reports later confirmed by an independent origin vs. never confirmed.
 
     A report is judged only once `confirmation_days` have passed since the update,
-    so a fresh scoop is not held against its source.
+    so a fresh scoop is not held against its source. Only an outlet's own reporting counts:
+    copying or citing a story that others confirm is not a sign of the copier's accuracy.
     """
     confirmed: dict[str, int] = defaultdict(int)
     unconfirmed: dict[str, int] = defaultdict(int)
     cutoff = now - timedelta(days=policy.confirmation_days)
     for a in assessments:
         for st in a.stages:
-            backed = st.claim.status != "single_source"
+            backed = st.claim.is_confirmed
             if not backed and st.published_at > cutoff:
                 continue
-            for source_id in st.claim.outlets:
+            own = st.claim.own_reporting
+            for source_id in st.claim.outlets if own is None else own:
                 (confirmed if backed else unconfirmed)[source_id] += 1
     return [TrackRecord(source_id=s, confirmed=confirmed[s], unconfirmed=unconfirmed[s])
             for s in sorted(set(confirmed) | set(unconfirmed))]  # fmt: skip
@@ -82,10 +86,7 @@ def track_records(
 def check_claim(reports: Sequence[Report], policy: ValidationPolicy) -> ClaimCheck:
     outlets = tuple(dict.fromkeys(r.source_id for r in reports))
     origins = tuple(dict.fromkeys(r.origin for r in reports))
-    authoritative = any(
-        r.source_type in AUTHORITATIVE_TYPES or r.attribution_kind in AUTHORITATIVE_ATTRIBUTION
-        for r in reports
-    )
+    authoritative = any(r.source_type in AUTHORITATIVE_TYPES for r in reports)
     status: ClaimStatus
     if authoritative or len(origins) >= policy.confirming_origins:
         status = "confirmed"
@@ -105,6 +106,7 @@ def check_claim(reports: Sequence[Report], policy: ValidationPolicy) -> ClaimChe
         status=status,
         outlets=outlets,
         origins=origins,
+        own_reporting=tuple(dict.fromkeys(r.source_id for r in reports if r.origin == r.source_id)),
         authoritative=authoritative,
         best_reliability=max((r.claim_reliability for r in reports), default=0.0),
         confidence=round(1.0 - all_wrong, 6) if best else 0.0,
@@ -160,7 +162,7 @@ def market_support(stages: Sequence[StageCheck]) -> float | None:
 def confidence(
     stages: Sequence[StageCheck], support: float | None, policy: ValidationPolicy
 ) -> Confidence:
-    claims_ok = all(s.claim.status != "single_source" for s in stages)
+    claims_ok = all(s.claim.is_confirmed for s in stages)
     market_ok = support is not None and support >= policy.high_support
     if claims_ok and market_ok:
         return "high"
@@ -178,7 +180,7 @@ def conclude(
     combined: ChannelObservation | None = None,
 ) -> tuple[str, tuple[str, ...]]:
     """One-paragraph conclusion + suggestions, in priority order."""
-    backed = sum(s.claim.status != "single_source" for s in stages)
+    backed = sum(s.claim.is_confirmed for s in stages)
     measured = [d for s in stages for d in s.decisions if d.verdict in MEASURED]
     pending = [d for s in stages for d in s.decisions if d.verdict == "pending"]
     if support is None:

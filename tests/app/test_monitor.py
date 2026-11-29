@@ -14,6 +14,7 @@ def test_rounds_repeat_and_state_survives_a_restart(tmp_path: Path) -> None:
     settings = Settings(env="test", profile="demo", store="sqlite", db_path=tmp_path / "ni.db")
     monitor = BackgroundMonitor(build_services(settings), every_minutes=0)
     first, second, third = monitor.run_now(), monitor.run_now(), monitor.run_now()
+    assert first and second and third
     assert first.new_total == 10  # 5 feed articles (1 is a copy) + 5 found by follow-up
     assert second.new_total == third.new_total == 0  # nothing new: everything was deduplicated
     # Round 2 re-scores once: sources now have a track record from round 1's assessments.
@@ -55,7 +56,7 @@ def test_briefs_are_written_once_per_change_and_shown() -> None:
     svc = replace(svc, llm=FakeLlm())  # type: ignore[arg-type]
     written = write_briefs(svc)
     assert written > 0 and write_briefs(svc) == 0  # unchanged facts: not written again
-    assert all(e.brief_by == "ai" for c in snapshot.current_cards(svc) for e in c.events)
+    assert all(e.brief_by == "ai" for c in snapshot.read_window(svc).cards for e in c.events)
 
 
 def test_background_monitor_runs_on_its_timer_and_stops() -> None:
@@ -85,3 +86,34 @@ def test_a_failing_step_does_not_stop_the_round(monkeypatch: pytest.MonkeyPatch)
                                            ("publish", steps["publish"])))  # fmt: skip
     monitor.run_round(svc)
     assert snapshot.latest(svc).companies  # published after the failed step
+
+
+def test_a_second_process_on_the_same_database_skips_its_round(tmp_path: Path) -> None:
+    import fcntl
+
+    settings = Settings(env="test", profile="demo", store="sqlite", db_path=tmp_path / "ni.db")
+    monitor = BackgroundMonitor(build_services(settings), every_minutes=0)
+    with (tmp_path / "ni.db.round.lock").open("w") as other:  # held by "another process"
+        fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        assert monitor.run_now() is None
+    assert monitor.run_now() is not None  # free again
+
+
+def test_a_round_builds_the_company_cards_once_and_publishes_the_ai_briefs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dataclasses import replace
+
+    from newsimpact.app.demo import run_demo
+    from newsimpact.app.monitor import run_round
+    from newsimpact.app.views import companies
+
+    svc = build_services(Settings(env="test", profile="demo"))
+    run_demo(svc)
+    svc = replace(svc, llm=FakeLlm())  # type: ignore[arg-type]
+    built = []
+    real = companies.companies
+    monkeypatch.setattr(snapshot, "companies", lambda *a: built.append(1) or real(*a))
+    run_round(svc, skip={"collect", "follow", "follow_up"})
+    assert len(built) == 1
+    assert all(e.brief_by == "ai" for c in snapshot.latest(svc).companies for e in c.events)

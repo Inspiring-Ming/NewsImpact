@@ -20,12 +20,12 @@ def _brief(e: EventSnapshot, fallback: str) -> str:
 
 
 def changes(
-    previous: Mapping[str, EventSnapshot], current: Iterable[EventSnapshot], followed: set[str]
+    previous: Mapping[str, EventSnapshot], current: Iterable[EventSnapshot], starred: set[str]
 ) -> list[Alert]:
-    """Alerts for followed companies, most important change per event first."""
+    """Alerts for starred companies, most important change per event first."""
     out: list[Alert] = []
     for e in current:
-        if e.ticker not in followed:
+        if e.ticker not in starred:
             continue
         before = previous.get(e.event_id)
         base = {"ticker": e.ticker, "article_url": e.article_url, "event_id": e.event_id}

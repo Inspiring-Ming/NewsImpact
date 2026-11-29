@@ -17,10 +17,9 @@ from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Protocol
 
-from pydantic import Field, ValidationError
+from pydantic import Field
 
 from newsimpact.shared.events import Model
-from newsimpact.shared.sqlite import Database
 from newsimpact.sources.models import ArticleIngested
 
 if TYPE_CHECKING:
@@ -110,7 +109,7 @@ def refresh(svc: Services, now: datetime) -> Following | None:
     for article in recent:
         for ticker in svc.semantics.mentioned_tickers(article):
             seen.setdefault(ticker, []).append(article.published_at)
-    pinned = {t for tickers in svc.alerts.followers().values() for t in tickers}
+    pinned = {t for tickers in svc.alerts.starred_by().values() for t in tickers}
     keep_since = now - timedelta(days=policy.keep_days)
     with_events = {s.ticker for s in svc.storyline_store.all()
                    if max(e.published_at for e in s.events) >= keep_since}  # fmt: skip
@@ -133,31 +132,3 @@ def refresh(svc: Services, now: datetime) -> Following | None:
 class FollowingStore(Protocol):
     def get(self) -> Following | None: ...
     def put(self, following: Following) -> None: ...
-
-
-class InMemoryFollowing:
-    def __init__(self) -> None:
-        self._f: Following | None = None
-
-    def get(self) -> Following | None:
-        return self._f
-
-    def put(self, following: Following) -> None:
-        self._f = following
-
-
-class SqliteFollowing:
-    """One row: the latest decision (each round replaces it)."""
-
-    def __init__(self, db: Database) -> None:
-        self._c = db.collection("following")
-
-    def get(self) -> Following | None:
-        doc = self._c.get("latest")
-        try:
-            return Following.model_validate_json(doc) if doc else None
-        except ValidationError:  # stored by an older release: decided again next round
-            return None
-
-    def put(self, following: Following) -> None:
-        self._c.put("latest", following.model_dump_json())

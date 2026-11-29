@@ -36,7 +36,7 @@ follows.
 ```mermaid
 flowchart LR
   subgraph round[app/monitor.py ROUND]
-    s1[collect] --> s0[follow] --> s2[follow_up] --> s3[track_records] --> s4[assess] --> s5[briefs] --> s7[publish] --> s6[alerts]
+    s8[retry_failed] --> s1[collect] --> s0[follow] --> s2[follow_up] --> s3[track_records] --> s4[assess] --> s5[briefs] --> s7[publish] --> s6[alerts]
   end
   s1 -->|ArticleIngested| sem[semantics]
   sem -->|ClaimsExtracted| rel[reliability]
@@ -54,6 +54,7 @@ flowchart LR
 
 | Step | Calls | What happens |
 |---|---|---|
+| retry_failed | `bus.replay()` | delivers again messages a module failed on (kept in SQLite); one failing 3 rounds in a row waits for `POST /v1/monitor/replay` after a fix |
 | collect | `sources.collect()` | reads every enabled feed (per-company feeds: followed companies plus this round's discovery slice), drops duplicates, stores articles, publishes **ArticleIngested** for each |
 | ↳ | `semantics` (on ArticleIngested) | splits the article into claims (company, event type, who said it, rumour, tone) for followed companies only, publishes **ClaimsExtracted** |
 | ↳ | `reliability` (on ClaimsExtracted) | scores each claim by its source's reliability, publishes **ClaimsScored** |
@@ -62,10 +63,10 @@ flowchart LR
 | follow | `app/following.refresh()` | counts which index members the recent articles name, decides who is followed (3 articles in 7 days; kept for 30 days after its last article or event; starred companies always; at most 150: `methodology.json` "following"), moves the discovery slice on (30 others per round), and sends the last 7 days of articles about newly followed companies back to semantics (**ArticleIngested**) |
 | follow_up | `sources.follow_up()` | searches the listed sources for those next updates (GDELT) |
 | track_records | `validation.track_records()` → `reliability.set_corroboration()` | each source's reliability learns from how often others confirmed its reports |
-| assess | `validation.assess_and_store()` | checks every event: confirmed by independent sources? did the market react as expected? (asks `market`) |
+| assess | `validation.assess_and_store()` | checks every event the pages show (last 30 days): confirmed by independent sources? did the market react as expected? (asks `market`) |
 | briefs | `app/views/briefs.ai_brief()` | writes three-line briefs for events whose facts changed (language model, checked) |
 | publish | `app/views/snapshot.publish()` | computes what the pages show once from the last 30 days of articles (`methodology.json` "pages"): followed companies, events, coverage per company and per source, each event type's record; stores it with its time and reading method, and logs companies with no news for 7 days |
-| alerts | `alerts.check()` | tells each user what changed for the companies they starred (from the snapshot) |
+| alerts | `alerts.check()` | tells each user what changed for the companies they starred (from the snapshot); a company starred since the last round only sets its baseline; alerts no channel took wait and go next round |
 
 The demo profile has no `universe.json`, so the follow step does nothing there and
 every company in its `entities.json` is followed.
@@ -135,7 +136,8 @@ Every module has the same files, so each reads the same way:
 | `wiring/plugins.py` | one table per kind of technology: `STORES`, `EVENT_BUSES`, `FEEDS`, `MARKET_DATA`, `LLM_PROVIDERS`, `SEMANTIC_STEPS`, `AUTH`, `NOTIFIERS` | adding or swapping a technology |
 | `wiring/__init__.py` | `build_services()`: builds every service in the order news flows; `Services` holds them | adding a module |
 | `monitor.py` | `ROUND` (the hourly steps), `run_round()`, `run_step()`, the background timer | adding a step to the round |
-| `following.py` | which companies are followed: `decide()` (the rule, pure), `feed_tickers()` (followed + discovery slice), `followed_companies()` (what pages show), `refresh()` (the round step), its store | changing who is followed (the numbers are in `methodology.json`) |
+| `following.py` | which companies are followed: `decide()` (the rule, pure), `feed_tickers()` (followed + discovery slice), `followed_companies()` (what pages show), `refresh()` (the round step) | changing who is followed (the numbers are in `methodology.json`) |
+| `stores.py` | where the app layer keeps its own state (followed companies, the snapshot, AI briefs), in memory or SQLite; the protocols stay next to the code that uses them | adding a storage technology |
 | `api/__init__.py` | `create_app()`: the routers in `ROUTES`, sign-in on every `/v1` route, the website at `/` | adding an area of endpoints |
 | `api/auth.py` | `current_user`, `admin_user`: who is calling, are they allowed | changing access rules |
 | `api/context.py` | what every router may use (services, monitor, per-process cache) | rarely |
@@ -143,11 +145,11 @@ Every module has the same files, so each reads the same way:
 | `mcp.py` | MCP server: the assistant's tools for AI assistants (Claude Desktop, Claude Code), over stdio; `make mcp` | offering a new tool to outside AIs (add it to the toolbox instead) |
 | `views/companies.py` | followed companies and their events for the website: cards, measures (move and its days, moves shared with another event, a small line of the stock vs its index), the company's part in a deal, the expected move for its case, the record of past events of that case (without this event), facts for briefs | showing new data about events |
 | `views/guidance.py` | priority (Act now / Check / Background) and "what to check now" rules; `group_record()`: did a case's events move as research expects, judged against chance | changing urgency, the checklist or how a record is judged |
-| `views/briefs.py` | three-line briefs: AI prompt, safety checks, rules fallback, brief store | changing the brief |
+| `views/briefs.py` | three-line briefs: AI prompt, safety checks, rules fallback | changing the brief |
 | `views/watchlist.py` | the Watchlist page: the news of the last 24 hours (the companies come from the snapshot) | changing the watchlist's key numbers |
 | `views/event.py` | the Event page in one answer: the card, its updates, the reaction check, the price path | changing what an event page shows |
 | `views/how_it_works.py` | the How it works page in one answer; `TypeStats` per event type, source coverage, reading accuracy (`evaluation`) | changing How it works |
-| `views/snapshot.py` | what pages read, computed once per round: company cards, coverage per company and source, event-type records (`types`), with time and reading method; its store | adding a page that reads many articles or events |
+| `views/snapshot.py` | what pages read, computed once per round from one read of the pages window (`Window`, built in the briefs step and published as it is): company cards, coverage per company and source, event-type records (`types`), with time and reading method | adding a page that reads many articles or events |
 | `views/news_data.py` | what the assistant's tools may read (snapshot + stored articles), formatted as on the website | giving the AI more facts to look up |
 | `demo.py` | runs the fictional demo data through the real pipeline | changing the demo |
 | `logs.py` | JSON logs, with keys and webhook links blanked out | rarely |

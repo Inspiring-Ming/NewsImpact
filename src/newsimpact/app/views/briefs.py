@@ -22,7 +22,6 @@ from newsimpact.llm.models import BudgetExceededError, LlmRequest
 from newsimpact.llm.service import LlmGateway
 from newsimpact.shared.events import Model
 from newsimpact.shared.guardrails import grounded
-from newsimpact.shared.sqlite import Database
 
 log = logging.getLogger(__name__)
 
@@ -93,26 +92,3 @@ def ai_brief(llm: LlmGateway, facts: dict[str, object]) -> Brief | None:
 class BriefStore(Protocol):
     def get(self, event_id: str) -> Brief | None: ...
     def put(self, event_id: str, brief: Brief) -> None: ...
-
-
-class InMemoryBriefs:
-    def __init__(self) -> None:
-        self._d: dict[str, Brief] = {}
-
-    def get(self, event_id: str) -> Brief | None:
-        return self._d.get(event_id)
-
-    def put(self, event_id: str, brief: Brief) -> None:
-        self._d[event_id] = brief
-
-
-class SqliteBriefs:
-    def __init__(self, db: Database) -> None:
-        self._c = db.collection("briefs")
-
-    def get(self, event_id: str) -> Brief | None:
-        doc = self._c.get(event_id)
-        return Brief.model_validate_json(doc) if doc else None
-
-    def put(self, event_id: str, brief: Brief) -> None:
-        self._c.put(event_id, brief.model_dump_json())

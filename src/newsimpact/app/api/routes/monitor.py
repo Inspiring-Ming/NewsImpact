@@ -26,6 +26,7 @@ class MonitorStatus(Model):
     market_data: str = Field(description="price source, or 'off'")
     llm: str = Field(description="AI preset and model, or 'off'")
     llm_spent_this_month: float | None
+    failed_messages: int = Field(description="messages a module failed on, waiting for a retry")
 
 
 def _status(svc: Services, last: RoundResult | None) -> MonitorStatus:
@@ -44,6 +45,7 @@ def _status(svc: Services, last: RoundResult | None) -> MonitorStatus:
         events_resolved=resolved, market_data=market,
         llm=f"{s.llm_preset} ({svc.llm.name})" if svc.llm else "off",
         llm_spent_this_month=svc.llm.spent_this_month() if svc.llm else None,
+        failed_messages=len(svc.bus.dead_letters),
     )  # fmt: skip
 
 
@@ -61,7 +63,16 @@ def router(api: ApiContext) -> APIRouter:
         """Run one full round now (every step in app/monitor.py ROUND)."""
         if svc.settings.profile == "demo" and not api.demo_loaded:
             raise HTTPException(409, "demo profile: load the demo data first")
-        return _status(svc, api.monitor.run_now())
+        result = api.monitor.run_now()
+        if result is None:
+            raise HTTPException(409, "another process is running a round on this database")
+        return _status(svc, result)
+
+    @r.post("/v1/monitor/replay", dependencies=admin)
+    def replay_failed() -> dict[str, int]:
+        """Deliver every failed message again (after a fix), however often it failed."""
+        delivered, failing = svc.bus.replay()
+        return {"delivered": delivered, "still_failing": failing}
 
     @r.post("/v1/demo/load", dependencies=admin)
     def load_demo() -> dict[str, int]:

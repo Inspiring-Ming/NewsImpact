@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Protocol
 
 from newsimpact.llm.models import LlmReply, LlmRequest, LlmResult, ToolRequest, ToolSpec
@@ -18,10 +18,11 @@ class LlmProvider(Protocol):
 
 class ToolUsingProvider(LlmProvider, Protocol):
     """A provider that can also run a tool-calling loop. Returns the final text and one
-    LlmReply per model step (token usage, so the gateway can price and record each)."""
+    LlmReply per model step (token usage). Calls `on_step` with each step as soon as it is
+    paid for, so the gateway records it even if a later step fails."""
 
     def run_tools(
-        self, request: ToolRequest, tools: Sequence[ToolSpec]
+        self, request: ToolRequest, tools: Sequence[ToolSpec], on_step: Callable[[LlmReply], None]
     ) -> tuple[str, Sequence[LlmReply], Sequence[str]]: ...
 
 

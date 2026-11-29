@@ -303,6 +303,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/monitor/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replay Failed
+         * @description Deliver every failed message again (after a fix), however often it failed.
+         */
+        post: operations["replay_failed_v1_monitor_replay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/monitor/run": {
         parameters: {
             query?: never;
@@ -678,7 +698,7 @@ export interface components {
         ClaimCheck: {
             /**
              * Authoritative
-             * @description a filing or the company itself confirmed it
+             * @description published by the company or a regulator
              */
             authoritative: boolean;
             /** Best Reliability */
@@ -699,6 +719,11 @@ export interface components {
              * @description listed outlets that reported it
              */
             outlets: string[];
+            /**
+             * Own Reporting
+             * @description outlets that reported it themselves (not a copy, not citing another outlet or the company): only these earn or lose track record for it; None in assessments made before this was recorded
+             */
+            own_reporting?: string[] | null;
             /**
              * Status
              * @enum {string}
@@ -1195,6 +1220,11 @@ export interface components {
             events_resolved: number;
             /** Every Minutes */
             every_minutes: number;
+            /**
+             * Failed Messages
+             * @description messages a module failed on, waiting for a retry
+             */
+            failed_messages: number;
             /** Last Assessments Updated */
             last_assessments_updated: number | null;
             /** Last New Articles */
@@ -2248,6 +2278,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonitorStatus"];
+                };
+            };
+        };
+    };
+    replay_failed_v1_monitor_replay_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
                 };
             };
         };

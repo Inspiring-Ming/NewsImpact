@@ -14,19 +14,25 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Literal, Protocol
 
-from pydantic import Field, ValidationError
+from pydantic import Field
 
 from newsimpact.app.following import followed_companies
-from newsimpact.app.views.companies import CompanyCard, companies, mentions, source_names
+from newsimpact.app.views.companies import (
+    CompanyCard,
+    companies,
+    mentions,
+    source_names,
+    with_briefs,
+)
 from newsimpact.app.views.how_it_works import TypeStats, event_types, outlet_coverage
 from newsimpact.shared.events import Model
-from newsimpact.shared.sqlite import Database
 from newsimpact.sources.models import Article, OutletCoverage
 
-if TYPE_CHECKING:  # type hints only: the wiring imports this module's stores
+if TYPE_CHECKING:  # type hints only: the wiring imports app/stores.py, which imports this module
     from newsimpact.app.wiring import Services
 
 
@@ -51,15 +57,34 @@ class Snapshot(Model):
     types: tuple[TypeStats, ...] = Field(description="each event type: steps, cases, record")
 
 
-def build(svc: Services) -> Snapshot:
-    """Read the articles of the pages window once; derive the cards and coverage from them.
-    The window is fixed (methodology.json "pages"), so a round costs the same as the store
+@dataclass(frozen=True)
+class Window:
+    """The pages window read once: its articles, who they name, and the company cards.
+    A round builds it in the briefs step and publishes the same one (cards are built once)."""
+
+    articles: Sequence[Article]
+    by_ticker: dict[str, list[Article]]
+    cards: list[CompanyCard]
+
+    def with_fresh_briefs(self, svc: Services) -> Window:
+        """The same window with the briefs written since it was read."""
+        return Window(self.articles, self.by_ticker, with_briefs(svc, self.cards))
+
+
+def read_window(svc: Services) -> Window:
+    """The window is fixed (methodology.json "pages"), so a round costs the same as the store
     grows; an older event still shows its own articles."""
     articles = window_articles(svc)
     by_ticker = mentions(svc, articles)
+    return Window(articles, by_ticker, companies(svc, by_ticker))
+
+
+def build(svc: Services, window: Window | None = None) -> Snapshot:
+    """What the pages show, from the pages window (read now unless given)."""
+    w = window or read_window(svc)
+    articles, by_ticker, cards = w.articles, w.by_ticker, w.cards
     with_company = {a.article_id for news in by_ticker.values() for a in news}
     days = coverage_window_days(svc)
-    cards = companies(svc, by_ticker)
     return Snapshot(
         computed_at=datetime.now(UTC),
         analysis=svc.semantics.model_version,
@@ -88,8 +113,8 @@ def event_summary(svc: Services, event_id: str) -> CompanyCard | None:
     return None
 
 
-def publish(svc: Services) -> Snapshot:
-    snap = build(svc)
+def publish(svc: Services, window: Window | None = None) -> Snapshot:
+    snap = build(svc, window)
     svc.snapshots.put(snap)
     return snap
 
@@ -112,12 +137,6 @@ def window_articles(svc: Services) -> Sequence[Article]:
     return svc.articles.since(window_start(svc))
 
 
-def current_cards(svc: Services) -> list[CompanyCard]:
-    """Company cards computed now from the pages window (the round's steps that need fresh
-    facts before the snapshot is published)."""
-    return companies(svc, mentions(svc, window_articles(svc)))
-
-
 def _coverage(
     svc: Services, by_ticker: dict[str, list[Article]], days: int
 ) -> list[CompanyCoverage]:
@@ -136,41 +155,3 @@ def _coverage(
 class SnapshotStore(Protocol):
     def get(self) -> Snapshot | None: ...
     def put(self, snapshot: Snapshot) -> None: ...
-
-
-class InMemorySnapshots:
-    def __init__(self) -> None:
-        self._snap: Snapshot | None = None
-
-    def get(self) -> Snapshot | None:
-        return self._snap
-
-    def put(self, snapshot: Snapshot) -> None:
-        self._snap = snapshot
-
-
-class SqliteSnapshots:
-    """One row: the latest snapshot (older ones are not needed - each round replaces it).
-    The parsed snapshot is kept in memory until the row changes (its computed time), so
-    page requests do not re-read and re-check ~0.5 MB each time."""
-
-    def __init__(self, db: Database) -> None:
-        self._c = db.collection("snapshot")
-        self._cached: tuple[str, Snapshot] | None = None
-
-    def get(self) -> Snapshot | None:
-        stamp = self._c.at("latest")
-        if stamp is None:
-            return None
-        if self._cached and self._cached[0] == stamp:
-            return self._cached[1]
-        doc = self._c.get("latest")
-        try:
-            snap = Snapshot.model_validate_json(doc) if doc else None
-        except ValidationError:  # stored by an older release: rebuilt by latest()
-            return None
-        self._cached = (stamp, snap) if snap else None
-        return snap
-
-    def put(self, snapshot: Snapshot) -> None:
-        self._c.put("latest", snapshot.model_dump_json(), at=snapshot.computed_at.isoformat())

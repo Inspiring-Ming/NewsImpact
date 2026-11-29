@@ -32,7 +32,8 @@ public address changes:
 
 ## Consequences
 * One instance only: the server runs the rounds itself and the database is one SQLite
-  file. Two instances would run every round twice. Several instances need the scheduled
+  file. A second instance on the same file skips its rounds (a lock file next to the
+  database), so nothing runs twice, but it adds nothing either. Several instances need the scheduled
   round as its own job and Postgres (docs/05).
 * No per-visitor rate limit in the app: put the demo behind the host's limits (or a CDN).
   Cost is still capped by the monthly LLM budget, the per-round call cap and the shared

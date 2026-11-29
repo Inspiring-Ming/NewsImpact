@@ -23,7 +23,7 @@ from newsimpact.sources.logic import coverage
 from newsimpact.sources.models import Article, OutletCoverage, Source
 from newsimpact.storylines.models import Playbook
 
-if TYPE_CHECKING:  # type hints only: the wiring imports the views' stores
+if TYPE_CHECKING:  # type hints only: the wiring imports app/stores.py, which imports the views
     from newsimpact.app.views.snapshot import Snapshot
     from newsimpact.app.wiring import Services
 

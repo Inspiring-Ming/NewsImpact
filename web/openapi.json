@@ -431,7 +431,7 @@
         "description": "Is the stage's claim backed by independent sources?",
         "properties": {
           "authoritative": {
-            "description": "a filing or the company itself confirmed it",
+            "description": "published by the company or a regulator",
             "title": "Authoritative",
             "type": "boolean"
           },
@@ -464,6 +464,21 @@
             },
             "title": "Outlets",
             "type": "array"
+          },
+          "own_reporting": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "outlets that reported it themselves (not a copy, not citing another outlet or the company): only these earn or lose track record for it; None in assessments made before this was recorded",
+            "title": "Own Reporting"
           },
           "status": {
             "enum": [
@@ -1501,6 +1516,11 @@
             "title": "Every Minutes",
             "type": "number"
           },
+          "failed_messages": {
+            "description": "messages a module failed on, waiting for a retry",
+            "title": "Failed Messages",
+            "type": "integer"
+          },
           "last_assessments_updated": {
             "anyOf": [
               {
@@ -1572,7 +1592,8 @@
           "events_resolved",
           "market_data",
           "llm",
-          "llm_spent_this_month"
+          "llm_spent_this_month",
+          "failed_messages"
         ],
         "title": "MonitorStatus",
         "type": "object"
@@ -3236,6 +3257,29 @@
           }
         },
         "summary": "Monitor Status"
+      }
+    },
+    "/v1/monitor/replay": {
+      "post": {
+        "description": "Deliver every failed message again (after a fix), however often it failed.",
+        "operationId": "replay_failed_v1_monitor_replay_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Replay Failed V1 Monitor Replay Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Replay Failed"
       }
     },
     "/v1/monitor/run": {

@@ -131,9 +131,18 @@ LOOKUP = ToolSpec(name="lookup", description="d", input_schema={"type": "object"
 
 
 class FakeToolProvider(FakeProvider):
-    def run_tools(self, request: ToolRequest, tools: Any) -> tuple[str, list[LlmReply], list[str]]:
+    def run_tools(self, request: ToolRequest, tools: Any, on_step: Any
+                  ) -> tuple[str, list[LlmReply], list[str]]:  # fmt: skip
         steps = [LlmReply(data=None, model="m", input_tokens=1_000, output_tokens=100)] * 2
+        for step in steps:
+            on_step(step)
         return "the answer", steps, ["lookup"]
+
+
+class FailsOnTheSecondStep(FakeProvider):
+    def run_tools(self, request: ToolRequest, tools: Any, on_step: Any) -> Any:
+        on_step(LlmReply(data=None, model="m", input_tokens=1_000, output_tokens=100))
+        raise ConnectionError("network down")
 
 
 def test_every_tool_step_is_priced_and_recorded() -> None:
@@ -142,6 +151,13 @@ def test_every_tool_step_is_priced_and_recorded() -> None:
     # each step: 1000*4 + 100*20 per million = 0.006; two steps
     assert result and result.cost_usd == pytest.approx(0.012) and result.steps == 2
     assert result.tool_calls == ("lookup",) and gw.spent_this_month() == pytest.approx(0.012)
+
+
+def test_a_tool_run_that_fails_midway_still_records_what_was_spent() -> None:
+    gw = _gateway(FailsOnTheSecondStep())
+    with pytest.raises(ConnectionError):
+        gw.run_tools(TOOL_REQ, [LOOKUP])
+    assert gw.spent_this_month() == pytest.approx(0.006)
 
 
 def test_tool_runs_respect_the_budget_and_need_a_capable_provider() -> None:
@@ -176,9 +192,11 @@ def test_anthropic_tool_runner_wraps_tools_and_returns_each_steps_usage() -> Non
     spec = ToolSpec(name="lookup", description="Look up.",
                     input_schema={"type": "object", "properties": {"query": {"type": "string"}}},
                     run=lambda **kw: seen.append(kw) or "found")  # fmt: skip
+    recorded: list[LlmReply] = []
     text, steps, calls = AnthropicProvider("claude-opus-5-5", client=fake).run_tools(
-        TOOL_REQ, [spec]
+        TOOL_REQ, [spec], recorded.append
     )
+    assert recorded == list(steps)
     assert text.startswith("Acme moved.") and len(steps) == 2 and calls == ["lookup"]
     assert seen == [{"query": "acme"}] and steps[0].cache_read_tokens == 900
     kw = runners[0].kwargs
@@ -193,5 +211,5 @@ def test_anthropic_tool_run_that_stops_mid_tools_gives_no_answer() -> None:
 
     fake = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(
         tool_runner=lambda **kw: Unfinished(**kw))))  # fmt: skip
-    text, steps, _ = AnthropicProvider("m", client=fake).run_tools(TOOL_REQ, [LOOKUP])
+    text, steps, _ = AnthropicProvider("m", client=fake).run_tools(TOOL_REQ, [LOOKUP], print)
     assert text == "" and len(steps) == 1

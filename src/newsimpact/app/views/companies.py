@@ -24,10 +24,10 @@ from newsimpact.app.views.guidance import (
     group_record,
     priority,
 )
-from newsimpact.market.models import ChannelObservation
+from newsimpact.market.models import ChannelObservation, PricePath
 from newsimpact.semantics.models import Company
 from newsimpact.shared.events import Model
-from newsimpact.sources.models import Article, SourceType
+from newsimpact.sources.models import Article
 from newsimpact.storylines.models import Expectation, Playbook, ResearchFinding, Storyline
 from newsimpact.validation.logic import overlapping
 from newsimpact.validation.models import Assessment
@@ -238,6 +238,18 @@ def _with_guidance(svc: Services, cards: list[CompanyCard]) -> list[CompanyCard]
                                        sector=c.sector, next_update=e.next_update,
                                        window_days=e.link_window_days)),
             })  # fmt: skip
+            events.append(e)
+        out.append(c.model_copy(update={"events": tuple(events)}))
+    return with_briefs(svc, out)
+
+
+def with_briefs(svc: Services, cards: Sequence[CompanyCard]) -> list[CompanyCard]:
+    """Each event's three-line brief: the stored AI brief while its facts are unchanged,
+    else the rules brief."""
+    out = []
+    for c in cards:
+        events = []
+        for e in c.events:
             facts = brief_facts(c, e)
             stored = svc.briefs.get(e.event_id)
             brief = (
@@ -357,9 +369,6 @@ def _index_name(svc: Services, ticker: str) -> str:
     return svc.market_policy.exchanges[svc.market_policy.exchange_of(ticker)].benchmark_name
 
 
-AUTHORITATIVE = (SourceType.REGULATORY_FILING, SourceType.COMPANY_PRESS_RELEASE)
-
-
 def _news(article: Article, names: dict[str, str]) -> NewsItem:
     return NewsItem(title=article.title, url=article.url, published_at=article.published_at,
                     source=names.get(article.source_id, article.source_id))  # fmt: skip
@@ -416,19 +425,30 @@ def _measured_days(
     )
 
 
+def price_path(svc: Services, storyline: Storyline) -> PricePath | None:
+    """Stock vs its index from a month before the event to a few weeks after (rebased to 100).
+
+    The round asks for it while building the cards (for the sparkline), so the event page,
+    asking for the same days, is served from the price cache: a visitor never triggers a
+    call to the paid price vendor."""
+    if svc.market is None:
+        return None
+    first = min(e.published_at for e in storyline.events).date()
+    last = max(e.published_at for e in storyline.events).date()
+    end = min(last + timedelta(days=20), datetime.now(UTC).date())
+    try:
+        return svc.market.price_path(storyline.ticker, first - timedelta(days=30), end)
+    except ValueError:
+        return None
+
+
 def _vs_index(svc: Services, storyline: Storyline) -> list[tuple[date, float]]:
     """Stock return minus its index, each close from a few days before the first update to the
     latest close, relative to the close before the first update (0 = no difference)."""
-    if svc.market is None:
+    path = price_path(svc, storyline)
+    if path is None or svc.market is None:
         return []
-    first = min(e.published_at for e in storyline.events)
-    day = svc.market.event_day(storyline.ticker, first)
-    try:
-        path = svc.market.price_path(
-            storyline.ticker, day - timedelta(days=14), datetime.now(UTC).date()
-        )
-    except ValueError:
-        return []
+    day = svc.market.event_day(storyline.ticker, min(e.published_at for e in storyline.events))
     before = [p for p in path.points if p.day < day]
     if not before or path.points[-1].day < day:
         return []
@@ -514,12 +534,7 @@ def _event_card(
             for st in a.stages
         ),
         latest_url=latest_article.url if latest_article else "",
-        # Verified = facts that cannot be misread: 2+ independent origins, or published by
-        # the company itself or a regulator. Wording that merely quotes the company does not
-        # count (the attribution reading can be wrong, and one outlet is still one source).
-        verified=any(len(st.claim.origins) >= svc.validation.policy.corroborating_origins
-                     for st in a.stages)
-        or any(r.source_type in AUTHORITATIVE for e in storyline.events for r in e.reports),
+        verified=any(st.claim.is_confirmed for st in a.stages),  # validation/logic.py
         # Titles are joined to the body with ". " for sentence splitting; drop that extra stop.
         latest_headline=latest.summary.replace("?.", "?").replace("!.", "!"),
         latest_source=names.get(latest_sources[0], latest_sources[0]) if latest_sources else "",

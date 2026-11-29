@@ -11,6 +11,7 @@ from newsimpact.llm.logic import cache_key, cost_usd, worst_case_usd
 from newsimpact.llm.models import (
     BudgetExceededError,
     LlmPolicy,
+    LlmReply,
     LlmRequest,
     LlmResult,
     ModelPrice,
@@ -102,15 +103,16 @@ class LlmGateway:
         worst = worst_case_usd(one_step, price) * request.max_steps
         if self.spent_this_month() + worst > self._policy.monthly_budget_usd:
             raise BudgetExceededError("monthly LLM budget would be exceeded")
-        text, steps, calls = provider.run_tools(request, tools)
-        cost = 0.0
-        for reply in steps:
-            step_cost = cost_usd(reply, self._price(reply.model))
-            self._ledger.record(self._month(), request.purpose, reply.model, step_cost)
-            cost += step_cost
+        costs: list[float] = []
+
+        def record(reply: LlmReply) -> None:  # as each step is paid, so a failure loses none
+            costs.append(cost_usd(reply, self._price(reply.model)))
+            self._ledger.record(self._month(), request.purpose, reply.model, costs[-1])
+
+        text, steps, calls = provider.run_tools(request, tools, record)
         model = steps[-1].model if steps else self._provider.name
-        return ToolRunResult(text=text, model=model, cost_usd=round(cost, 6), steps=len(steps),
-                             tool_calls=tuple(calls))  # fmt: skip
+        return ToolRunResult(text=text, model=model, cost_usd=round(sum(costs), 6),
+                             steps=len(steps), tool_calls=tuple(calls))  # fmt: skip
 
     def _price(self, model: str) -> ModelPrice:
         if self._provider.name.startswith("ollama:"):

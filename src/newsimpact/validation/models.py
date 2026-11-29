@@ -50,13 +50,25 @@ class ClaimCheck(Model):
     status: ClaimStatus
     outlets: tuple[str, ...] = Field(description="listed outlets that reported it")
     origins: tuple[str, ...] = Field(description="independent origins behind those reports")
-    authoritative: bool = Field(description="a filing or the company itself confirmed it")
+    own_reporting: tuple[str, ...] | None = Field(
+        default=None,
+        description="outlets that reported it themselves (not a copy, not citing another "
+                    "outlet or the company): only these earn or lose track record for it; "
+                    "None in assessments made before this was recorded",
+    )  # fmt: skip
+    authoritative: bool = Field(description="published by the company or a regulator")
     best_reliability: float = Field(ge=0.0, le=1.0)
     confidence: float = Field(
         default=0.0, ge=0.0, le=1.0,
         description="chance at least one independent origin is right: 1 - product of (1 - "
                     "best reliability per origin); copies of one origin count once",
     )  # fmt: skip
+
+    @property
+    def is_confirmed(self) -> bool:
+        """The one meaning of "confirmed" (website, alerts, track records): the company or a
+        regulator published it, or enough independent origins reported it."""
+        return self.status != "single_source"
 
 
 class DecisionCheck(Model):

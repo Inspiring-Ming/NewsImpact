@@ -22,14 +22,22 @@ class SqliteResponseCache:
 
 
 class SqliteSpendLedger:
-    """One row per paid call (month, purpose, model, cost) - auditable spend."""
+    """One row per paid call (month, purpose, model, cost) - auditable spend.
+
+    The budget is checked before every AI call, so the month's total is added up from the
+    rows once and then kept running (one server process writes this ledger, ADR 0037)."""
 
     def __init__(self, db: Database) -> None:
         self._c = db.collection("llm_spend")
+        self._totals: dict[str, float] = {}
 
     def spent(self, month: str) -> float:
-        return float(sum(json.loads(d)["cost_usd"] for d in self._c.find(month)))
+        if month not in self._totals:
+            self._totals[month] = float(sum(json.loads(d)["cost_usd"] for d in self._c.find(month)))
+        return self._totals[month]
 
     def record(self, month: str, purpose: str, model: str, cost_usd: float) -> None:
         row = {"purpose": purpose, "model": model, "cost_usd": cost_usd}
         self._c.put(uuid.uuid4().hex, json.dumps(row), tag=month)
+        if month in self._totals:  # else the next spent() adds up the rows, this one included
+            self._totals[month] += cost_usd
