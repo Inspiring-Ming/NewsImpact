@@ -1,6 +1,6 @@
 {
   "_note": "Every number used to measure market reactions and to draw conclusions, with the reason for it. Change a value here (and bump version) rather than in code; each assessment records this file's hash. See docs/07-coverage-and-settings.md.",
-  "version": "methodology-v5",
+  "version": "methodology-v6",
   "market": {
     "estimation_days": 120,
     "gap_days": 10,
@@ -120,6 +120,12 @@
     "window_days": 30,
     "rationale": {
       "window_days": "The website and the coverage check read the last 30 days of articles, not every article ever stored: news older than a month no longer changes what a page shows (an event keeps its own articles), and a fixed window keeps each round equally fast as the store grows by about 1,000 articles a day. 30 = the shortest event window. (The follow rule reads its own window: following.keep_days.)"
+    }
+  },
+  "follow_up": {
+    "searches_per_round": 20,
+    "rationale": {
+      "searches_per_round": "GDELT asks for about one request every 5 seconds and refuses bursts; searching every open event each round took 1-2 hours on 18 Nov 2026 (58 open events, with back-offs), longer than the hourly schedule. 20 searches take about 2 minutes; open events are searched in turn, longest-unsearched first, so each is still searched every few hours, well inside its window of 30-180 days."
     }
   }
 }

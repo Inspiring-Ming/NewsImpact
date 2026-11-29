@@ -61,6 +61,20 @@
           "title": "Entity Name",
           "type": "string"
         },
+        "last_searched": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "when the sources module last searched for it (rotation)",
+          "title": "Last Searched"
+        },
         "since": {
           "format": "date-time",
           "title": "Since",

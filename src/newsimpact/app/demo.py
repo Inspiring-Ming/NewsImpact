@@ -31,7 +31,9 @@ def run_demo(svc: Services) -> DemoRun:
         raise ValueError("the demo needs NI_PROFILE=demo")
     seed_track_record(svc)
     from_feeds = sum(svc.sources.collect().values())
-    run = DemoRun(from_feeds=from_feeds, from_follow_up=svc.sources.follow_up())
+    newest = svc.articles.recent(1)  # the demo's news is dated in the past: search "as of" it
+    as_of = newest[0].published_at if newest else None
+    run = DemoRun(from_feeds=from_feeds, from_follow_up=svc.sources.follow_up(as_of))
     svc.validation.assess_and_store(svc.storyline_store.all())  # as a monitoring round does
     snapshot.publish(svc)  # pages read this, as after a round
     return run

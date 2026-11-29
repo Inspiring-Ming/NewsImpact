@@ -96,6 +96,9 @@ class FollowUpRequest(Model):
     terms: tuple[str, ...]
     since: datetime
     until: datetime
+    last_searched: datetime | None = Field(
+        default=None, description="when the sources module last searched for it (rotation)"
+    )
 
 
 class StorylineUpdated(Event):

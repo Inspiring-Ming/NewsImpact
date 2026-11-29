@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -116,7 +117,9 @@ def _follow(svc: Services, r: RoundState) -> None:
 
 
 def _follow_up(svc: Services, r: RoundState) -> None:
-    r.from_follow_up = svc.sources.follow_up()
+    # "Window over" is judged as of the newest stored news (now, on a live system).
+    newest = svc.articles.recent(1)
+    r.from_follow_up = svc.sources.follow_up(newest[0].published_at if newest else None)
 
 
 def _track_records(svc: Services, r: RoundState) -> None:
@@ -160,12 +163,17 @@ def run_round(svc: Services, *, skip: Collection[str] = ()) -> RoundResult:
     if svc.llm is not None:
         svc.llm.new_round()
     r = RoundState()
+    seconds: dict[str, float] = {}
     for name, step in ROUND:
         if name not in skip:
+            started = time.monotonic()
             step(svc, r)
+            seconds[name] = round(time.monotonic() - started, 1)
     result = RoundResult(datetime.now(UTC), r.new_by_source, r.from_follow_up,
                          len(svc.sources.active_watches), r.assessments_updated)  # fmt: skip
-    log.info("monitor round", extra={"new": result.new_total, "follow_up": r.from_follow_up})
+    # Each step's duration, so a slow step shows in the logs before rounds overrun the schedule.
+    log.info("monitor round", extra={"new": result.new_total, "follow_up": r.from_follow_up,
+                                     "seconds": seconds})  # fmt: skip
     return result
 
 

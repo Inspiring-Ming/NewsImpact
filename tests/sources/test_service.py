@@ -68,10 +68,12 @@ class FakeSearch:
     def __init__(self, hits: list[SearchHit]) -> None:
         self.hits = hits
         self.domains: Sequence[str] = ()
+        self.entities: list[str] = []
 
     def search(self, entity_name: str, terms: Sequence[str], since: datetime, until: datetime,
                domains: Sequence[str] = ()) -> Iterable[SearchHit]:  # fmt: skip
         self.domains = domains
+        self.entities.append(entity_name)
         return self.hits
 
 
@@ -130,7 +132,7 @@ def test_follow_up_searches_only_listed_enabled_outlets() -> None:
     search = FakeSearch(HITS)
     svc, bus = _service(search)
     _open_storyline(svc, bus)
-    assert svc.follow_up() == 1  # the blog is not on our list
+    assert svc.follow_up(T) == 1  # the blog is not on our list
     assert set(search.domains) == {"wire.example", "broken.example"}
     found = [ArticleIngested.model_validate(e.data) for e in bus.published
              if e.type == ArticleIngested.EVENT_TYPE]  # fmt: skip
@@ -142,7 +144,7 @@ def test_unlisted_outlets_can_be_allowed() -> None:
     search = FakeSearch(HITS)
     svc, bus = _service(search, accept_unlisted=True)
     _open_storyline(svc, bus)
-    assert svc.follow_up() == 2
+    assert svc.follow_up(T) == 2
     assert search.domains == ()
     registered = [SourceRegistered.model_validate(e.data).source for e in bus.published
                   if e.type == SourceRegistered.EVENT_TYPE]  # fmt: skip
@@ -163,5 +165,21 @@ class RateLimitedSearch(FakeSearch):
 def test_failing_follow_up_search_is_skipped_and_watch_kept() -> None:
     svc, bus = _service(RateLimitedSearch([]))
     _open_storyline(svc, bus)
-    assert svc.follow_up() == 0
+    assert svc.follow_up(T) == 0
     assert svc.active_watches  # retried next round
+
+
+def test_follow_up_is_bounded_per_round_and_takes_turns() -> None:
+    search = FakeSearch([])
+    svc, bus = _service(search)
+    svc._per_round = 1
+    _open_storyline(svc, bus)
+    later = FollowUpRequest(
+        entity_name="Initech", terms=("recall",), since=T, until=T + timedelta(days=30)
+    )
+    svc._watches.put("st2", later)
+    svc.follow_up(T)
+    svc.follow_up(T + timedelta(hours=1))
+    assert search.entities == ["Globex Motors", "Initech"]  # one per round, in turn
+    svc.follow_up(T + timedelta(days=31))  # both windows over: dropped, not searched
+    assert not svc.active_watches and len(search.entities) == 2

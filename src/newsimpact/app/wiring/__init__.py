@@ -215,10 +215,11 @@ def build_services(settings: Settings | None = None) -> Services:
     search: NewsSearch = (
         GdeltSearch(ctx.http) if ctx.http else FixtureSearch(s.demo_dir / "articles.json")
     )
+    per_round = int(method["follow_up"]["searches_per_round"])
     sources = SourcesService(bus, registry, feed, search, stores.articles,
                              stores.seen_sources, stores.watches,
                              accept_unlisted=s.accept_unlisted_sources,
-                             duplicates=duplicates)  # fmt: skip
+                             duplicates=duplicates, searches_per_round=per_round)  # fmt: skip
 
     llm = _llm(s, stores)
     extractor = SentenceExtractor(resolver.known_names(), resolver.exact_case_names())

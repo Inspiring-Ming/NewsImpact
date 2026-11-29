@@ -3,14 +3,14 @@
 Three entry points:
   register_listed()  announce every outlet on the curated list (done at start-up)
   collect()          read every enabled feed once (run on a schedule)
-  follow_up()        search the listed outlets for the next chapter of open storylines
+  follow_up()        search the listed outlets for open storylines' next step (bounded)
 """
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from newsimpact.shared.bus import EventBus
@@ -56,6 +56,7 @@ class SourcesService:
         *,
         accept_unlisted: bool = False,
         duplicates: DuplicatePolicy | None = None,
+        searches_per_round: int = 20,
     ) -> None:
         self._bus = bus
         self._registry = registry
@@ -65,6 +66,7 @@ class SourcesService:
         self._seen = seen
         self._accept_unlisted = accept_unlisted
         self._watches = watches
+        self._per_round = searches_per_round
         self._dup = duplicates or DuplicatePolicy(
             near_duplicate_jaccard=0.8, near_duplicate_days=3, copy_novelty=0.2
         )
@@ -174,30 +176,33 @@ class SourcesService:
         else:
             self._watches.put(storyline_id, event.follow_up)
 
-    def follow_up(self, max_rounds: int = 5) -> int:
-        """Search for every open storyline; repeat while discoveries open new ones.
-
-        A failing search is logged and skipped; its watch stays open for the next round.
-        """
+    def follow_up(self, now: datetime | None = None) -> int:
+        """Search for the next step of open storylines: only while a storyline's window is
+        open, the longest-unsearched first, at most `searches_per_round` (the search service
+        allows about one request every 5 seconds, so a round stays short whatever the number
+        of open events; the rest get their turn next round). A failing search is logged and
+        skipped; its watch stays open."""
+        now = now or datetime.now(UTC)
         domains = () if self._accept_unlisted else self._listed_domains()
-        total = 0
-        for _ in range(max_rounds):
-            found = 0
-            for storyline_id, req in self._watches.all().items():
-                try:
-                    hits = list(
-                        self._search.search(
-                            req.entity_name, req.terms, req.since, req.until, domains
-                        )
-                    )
-                except Exception:  # e.g. rate-limited: retry next round, keep the others going
-                    log.exception("follow-up search failed", extra={"storyline_id": storyline_id})
-                    continue
-                found += sum(self._accept_hit(hit) for hit in hits)
-            total += found
-            if found == 0:
-                break
-        return total
+        open_: list[tuple[str, FollowUpRequest]] = []
+        for storyline_id, req in self._watches.all().items():
+            if req.until < now:
+                self._watches.remove(storyline_id)  # window over: no step can join any more
+            else:
+                open_.append((storyline_id, req))
+        never = datetime.min.replace(tzinfo=UTC)  # never searched: first
+        oldest_first = sorted(open_, key=lambda w: w[1].last_searched or never)
+        found = 0
+        for storyline_id, req in oldest_first[: self._per_round]:
+            self._watches.put(storyline_id, req.model_copy(update={"last_searched": now}))
+            try:
+                hits = list(self._search.search(req.entity_name, req.terms, req.since,
+                                                req.until, domains))  # fmt: skip
+            except Exception:  # e.g. rate-limited: its turn comes again, keep the others going
+                log.exception("follow-up search failed", extra={"storyline_id": storyline_id})
+                continue
+            found += sum(self._accept_hit(hit) for hit in hits)
+        return found
 
     # ------------------------------------------------------------- helpers
     def _accept_hit(self, hit: SearchHit) -> bool:
