@@ -3,10 +3,11 @@
 /v1/...    versioned JSON API (OpenAPI at /openapi.json, docs at /docs)
 /          the website (web/dist, built from web/), when present
 
-One router file per area in routes/; ROUTES lists them. To add endpoints for
-a new feature: write routes/<feature>.py with `router(api) -> APIRouter` and
-add it to ROUTES. Every route in ROUTES requires a signed-in user (api/auth.py);
-/health stays open for load balancers. Run locally: make dev.
+One router file per page in routes/ (same name as the page's web/src/features folder and
+app/views file), plus account, monitor, assistant and raw data; ROUTES lists them. A new
+page: write routes/<page>.py with `router(api) -> APIRouter` and add it to ROUTES.
+Every route in ROUTES requires a signed-in user (api/auth.py); /health stays open for load
+balancers. Run locally: make dev.
 """
 
 from __future__ import annotations
@@ -24,20 +25,20 @@ from newsimpact import __version__
 from newsimpact.app.api.auth import current_user
 from newsimpact.app.api.context import ApiContext
 from newsimpact.app.api.routes import (
-    alerts,
+    account,
     assistant,
-    companies,
+    data,
+    event,
+    how_it_works,
     monitor,
-    sources,
-    storylines,
-    system,
+    watchlist,
 )
 from newsimpact.app.config import Settings
 from newsimpact.app.logs import configure_logging
 from newsimpact.app.monitor import BackgroundMonitor
 from newsimpact.app.wiring import Services, build_services
 
-ROUTES = (system, companies, storylines, sources, alerts, monitor, assistant)
+ROUTES = (watchlist, event, how_it_works, account, monitor, assistant, data)
 
 
 def create_app(services: Services | None = None) -> FastAPI:

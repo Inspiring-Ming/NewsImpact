@@ -9,7 +9,7 @@ word lists cannot recognise, so attribution moved from 0.96 to 0.946).
 """
 
 from newsimpact.app.config import Settings
-from newsimpact.app.views.system import evaluation
+from newsimpact.app.views.how_it_works import evaluation
 from newsimpact.app.wiring import build_services
 
 MINIMUM_ACCURACY = {

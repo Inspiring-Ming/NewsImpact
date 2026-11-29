@@ -17,7 +17,7 @@ function dayHeading(iso: string): string {
   return days === 0 ? "Today" : days === 1 ? "Yesterday" : d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" });
 }
 
-export function WatchlistTable({ rows, starred, onStar, byDay }: {
+export function EventFeed({ rows, starred, onStar, byDay }: {
   rows: S["CompanyCard"][]; starred: Set<string>; onStar: (ticker: string) => void; byDay: boolean;
 }) {
   let last = "";

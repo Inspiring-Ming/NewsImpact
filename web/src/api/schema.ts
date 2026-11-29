@@ -21,7 +21,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/alerts": {
+    "/v1/account": {
         parameters: {
             query?: never;
             header?: never;
@@ -29,10 +29,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Alerts Status
-         * @description Does this user have an alert channel? ('on' / 'off'; the channel stays secret).
+         * Account
+         * @description Who is asking, and what they may do (the website hides what they may not).
          */
-        get: operations["alerts_status_v1_alerts_get"];
+        get: operations["account_v1_account_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -41,7 +41,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/alerts/test": {
+    "/v1/account/alerts/test": {
         parameters: {
             query?: never;
             header?: never;
@@ -52,10 +52,45 @@ export interface paths {
         put?: never;
         /**
          * Alerts Test
-         * @description Send one test message to every channel of this user.
+         * @description Send one test message to every alert channel of this person.
          */
-        post: operations["alerts_test_v1_alerts_test_post"];
+        post: operations["alerts_test_v1_account_alerts_test_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/starred": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Starred */
+        get: operations["starred_v1_account_starred_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/starred/{ticker}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Star */
+        put: operations["star_v1_account_starred__ticker__put"];
+        post?: never;
+        /** Unstar */
+        delete: operations["unstar_v1_account_starred__ticker__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -145,9 +180,7 @@ export interface paths {
         };
         /**
          * Companies
-         * @description Every company we follow: sector, latest news, and its events with stock moves.
-         *     From the latest snapshot (computed once per round); its JSON is made once per
-         *     snapshot and reused for every visitor until the next round.
+         * @description Every followed company with its events (the latest snapshot).
          */
         get: operations["companies_v1_companies_get"];
         put?: never;
@@ -167,7 +200,7 @@ export interface paths {
         };
         /**
          * Coverage
-         * @description Evidence for which sources to keep, add or drop (docs/07). From the snapshot.
+         * @description Each source's volume and use (which to keep, add or drop; docs/07).
          */
         get: operations["coverage_v1_coverage_get"];
         put?: never;
@@ -203,12 +236,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Evaluation
-         * @description Analysis quality on the hand-labelled set. Computed once per server start: the
-         *     labelled set and the reading chain only change with a deploy, and the website shows
-         *     it on every visit (with an LLM preset each run would cost money).
+         * Reading Accuracy
+         * @description Reading quality on the hand-labelled set, computed once per server start (it only
+         *     changes with a deploy, and with an AI preset each run costs money).
          */
-        get: operations["evaluation_v1_evaluation_get"];
+        get: operations["reading_accuracy_v1_evaluation_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -217,7 +249,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/event-types": {
+    "/v1/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Event */
+        get: operations["event_v1_events__event_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/how-it-works": {
         parameters: {
             query?: never;
             header?: never;
@@ -225,65 +274,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Event Types
-         * @description Each event type: its steps and how often they happened, how many events are
-         *     confirmed, and how they moved stocks against the research (from the latest round).
+         * Page
+         * @description Settings with reasons, sources' trust, each event type's steps and record.
          */
-        get: operations["event_types_v1_event_types_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/events/{event_id}/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Event Summary */
-        get: operations["event_summary_v1_events__event_id__summary_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Me
-         * @description Who is asking, and whether they may change things (the website hides what not).
-         */
-        get: operations["me_v1_me_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/method": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Method */
-        get: operations["method_v1_method_get"];
+        get: operations["page_v1_how_it_works_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -323,23 +317,6 @@ export interface paths {
          * @description Run one full round now (every step in app/monitor.py ROUND).
          */
         post: operations["run_monitor_round_v1_monitor_run_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/overview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Overview */
-        get: operations["overview_v1_overview_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -423,9 +400,7 @@ export interface paths {
         };
         /**
          * Assess Storyline
-         * @description Evidence check of every update, conclusion and notes (with provenance).
-         *
-         *     The latest stored assessment from monitoring, else assessed now.
+         * @description Evidence check of every update (the latest stored one, else assessed now).
          */
         get: operations["assess_storyline_v1_storylines__storyline_id__assessment_get"];
         put?: never;
@@ -443,10 +418,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Storyline Prices
-         * @description Stock vs. its index around the event (rebased to 100); null without price data.
-         */
+        /** Storyline Prices */
         get: operations["storyline_prices_v1_storylines__storyline_id__prices_get"];
         put?: never;
         post?: never;
@@ -465,7 +437,8 @@ export interface paths {
         };
         /**
          * Watchlist
-         * @description The companies this user follows (alerts are sent for them).
+         * @description Every followed company with its events, and the news of the last 24 hours. The
+         *     companies' JSON (~0.5 MB) is made once per snapshot and reused until the next round.
          */
         get: operations["watchlist_v1_watchlist_get"];
         put?: never;
@@ -476,28 +449,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/watchlist/{ticker}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Follow */
-        put: operations["follow_v1_watchlist__ticker__put"];
-        post?: never;
-        /** Unfollow */
-        delete: operations["unfollow_v1_watchlist__ticker__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Account */
+        Account: {
+            /**
+             * Admin
+             * @default false
+             */
+            admin: boolean;
+            /**
+             * Alerts
+             * @default off
+             */
+            alerts: string;
+            /**
+             * Guest
+             * @default false
+             */
+            guest: boolean;
+            /** User Id */
+            user_id: string;
+        };
         /** Answer */
         Answer: {
             /**
@@ -984,6 +959,13 @@ export interface components {
              */
             watch: string[];
         };
+        /** EventPage */
+        EventPage: {
+            assessment: components["schemas"]["Assessment"];
+            company: components["schemas"]["CompanyCard"];
+            prices: components["schemas"]["PricePath"] | null;
+            storyline: components["schemas"]["Storyline"];
+        };
         /**
          * Expectation
          * @description How this kind of event usually moves the share price, for one case, with its source.
@@ -1100,6 +1082,61 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * HowItWorksPage
+         * @description Everything the How it works page shows, in one answer.
+         */
+        HowItWorksPage: {
+            /**
+             * Event Types
+             * @description playbooks.json: steps, windows, research
+             */
+            event_types: components["schemas"]["Playbook"][];
+            /** Llm Preset In Use */
+            llm_preset_in_use: string;
+            /** Llm Presets */
+            llm_presets: {
+                [key: string]: components["schemas"]["LlmPreset"];
+            };
+            /**
+             * Outlets
+             * @description each source's volume and use
+             */
+            outlets: components["schemas"]["OutletCoverage"][];
+            /**
+             * Prior Strength
+             * @description the starting estimate counts as this many reports
+             */
+            prior_strength: number;
+            /** Recent Confirmed */
+            recent_confirmed: number;
+            /**
+             * Recent Events
+             * @description events with an update in the pages window
+             */
+            recent_events: number;
+            /**
+             * Settings
+             * @description methodology.json: every setting with its reason
+             */
+            settings: {
+                [key: string]: unknown;
+            };
+            /** Source Priors */
+            source_priors: {
+                [key: string]: components["schemas"]["SourcePrior"];
+            };
+            /**
+             * Sources
+             * @description tab 1: each source's trust score
+             */
+            sources: components["schemas"]["SourceTrust"][];
+            /**
+             * Types
+             * @description tabs 2 and 3: each event type's record
+             */
+            types: components["schemas"]["TypeStats"][];
+        };
         /** LabelScore */
         LabelScore: {
             /** F1 */
@@ -1139,37 +1176,17 @@ export interface components {
          * @enum {string}
          */
         MarketChannel: "price" | "volatility" | "volume" | "liquidity" | "analyst_revisions" | "credit_spreads" | "peer_spillover" | "confidence";
-        /**
-         * Method
-         * @description Every setting with its reason - what the website's "How it works" page shows.
-         */
-        Method: {
-            /** Late Report Days */
-            late_report_days: number;
-            /** Llm Preset In Use */
-            llm_preset_in_use: string;
-            /** Llm Presets */
-            llm_presets: {
-                [key: string]: components["schemas"]["LlmPreset"];
-            };
-            /** Methodology */
-            methodology: {
-                [key: string]: unknown;
-            };
-            /** Playbooks */
-            playbooks: components["schemas"]["Playbook"][];
-            /**
-             * Prior Strength
-             * @description the starting estimate counts as this many reports
-             */
-            prior_strength: number;
-            /** Source Priors */
-            source_priors: {
-                [key: string]: components["schemas"]["SourcePrior"];
-            };
-        };
         /** MonitorStatus */
         MonitorStatus: {
+            /**
+             * Articles
+             * @description articles stored
+             */
+            articles: number;
+            /** Events Open */
+            events_open: number;
+            /** Events Resolved */
+            events_resolved: number;
             /** Every Minutes */
             every_minutes: number;
             /** Last Assessments Updated */
@@ -1178,6 +1195,23 @@ export interface components {
             last_new_articles: number | null;
             /** Last Round At */
             last_round_at: string | null;
+            /**
+             * Llm
+             * @description AI preset and model, or 'off'
+             */
+            llm: string;
+            /** Llm Spent This Month */
+            llm_spent_this_month: number | null;
+            /**
+             * Market Data
+             * @description price source, or 'off'
+             */
+            market_data: string;
+            /**
+             * Profile
+             * @description demo (fictional data) or live
+             */
+            profile: string;
         };
         /** NewsItem */
         NewsItem: {
@@ -1192,6 +1226,28 @@ export interface components {
             title: string;
             /** Url */
             url: string;
+        };
+        /** NewsToday */
+        NewsToday: {
+            /**
+             * Articles 24H
+             * @description articles published in the last 24 hours
+             */
+            articles_24h: number;
+            /**
+             * By Source
+             * @description source name -> those articles
+             */
+            by_source: {
+                [key: string]: number;
+            };
+            /**
+             * Source Order
+             * @description enabled sources in list order (colours)
+             */
+            source_order: string[];
+            /** Sources Enabled */
+            sources_enabled: number;
         };
         /**
          * OutletCoverage
@@ -1226,45 +1282,6 @@ export interface components {
              * @description share of articles naming a company we recognise
              */
             with_company: number;
-        };
-        /** Overview */
-        Overview: {
-            /** Articles */
-            articles: number;
-            /**
-             * Articles 24H
-             * @description articles published in the last 24 hours
-             */
-            articles_24h: number;
-            /**
-             * Articles 24H By Source
-             * @description source name -> articles, 24 hours
-             */
-            articles_24h_by_source: {
-                [key: string]: number;
-            };
-            /**
-             * Llm
-             * @description LLM preset and model, or 'off'
-             */
-            llm: string;
-            /** Llm Spent This Month */
-            llm_spent_this_month: number | null;
-            /**
-             * Market Data
-             * @description price source, or 'off'
-             */
-            market_data: string;
-            /** Monitor Every Minutes */
-            monitor_every_minutes: number;
-            /** Outlets Enabled */
-            outlets_enabled: number;
-            /** Profile */
-            profile: string;
-            /** Storylines Open */
-            storylines_open: number;
-            /** Storylines Resolved */
-            storylines_resolved: number;
         };
         /**
          * Playbook
@@ -1558,19 +1575,19 @@ export interface components {
             /** Why */
             why: string;
         };
+        /** SourceTrust */
+        SourceTrust: {
+            /** Enabled */
+            enabled: boolean;
+            reliability: components["schemas"]["ReliabilityScore"];
+            source: components["schemas"]["Source"];
+        };
         /**
          * SourceType
          * @description Kind of outlet. Sets the starting reliability before any track record exists.
          * @enum {string}
          */
         SourceType: "wire" | "major_outlet" | "aggregator" | "regulatory_filing" | "company_press_release" | "blog" | "social" | "unknown";
-        /** SourceWithReliability */
-        SourceWithReliability: {
-            /** Enabled */
-            enabled: boolean;
-            reliability: components["schemas"]["ReliabilityScore"];
-            source: components["schemas"]["Source"];
-        };
         /**
          * StageChannelCalibration
          * @description Across all storylines: does this stage move this channel the way the playbook says?
@@ -1788,6 +1805,15 @@ export interface components {
             type: string;
         };
         /**
+         * WatchlistPage
+         * @description Everything the Watchlist page shows, in one answer.
+         */
+        WatchlistPage: {
+            /** Companies */
+            companies: components["schemas"]["CompanyCard"][];
+            news: components["schemas"]["NewsToday"];
+        };
+        /**
          * WindowCalibration
          * @description Across all storylines: how long until the next stage, versus the configured window?
          */
@@ -1839,7 +1865,27 @@ export interface operations {
             };
         };
     };
-    alerts_status_v1_alerts_get: {
+    account_v1_account_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+        };
+    };
+    alerts_test_v1_account_alerts_test_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -1861,7 +1907,7 @@ export interface operations {
             };
         };
     };
-    alerts_test_v1_alerts_test_post: {
+    starred_v1_account_starred_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -1876,9 +1922,69 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": string[];
+                };
+            };
+        };
+    };
+    star_v1_account_starred__ticker__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unstar_v1_account_starred__ticker__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2049,7 +2155,7 @@ export interface operations {
             };
         };
     };
-    evaluation_v1_evaluation_get: {
+    reading_accuracy_v1_evaluation_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -2069,27 +2175,7 @@ export interface operations {
             };
         };
     };
-    event_types_v1_event_types_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TypeStats"][];
-                };
-            };
-        };
-    };
-    event_summary_v1_events__event_id__summary_get: {
+    event_v1_events__event_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -2106,7 +2192,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CompanyCard"];
+                    "application/json": components["schemas"]["EventPage"];
                 };
             };
             /** @description Validation Error */
@@ -2120,7 +2206,7 @@ export interface operations {
             };
         };
     };
-    me_v1_me_get: {
+    page_v1_how_it_works_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -2135,29 +2221,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    method_v1_method_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Method"];
+                    "application/json": components["schemas"]["HowItWorksPage"];
                 };
             };
         };
@@ -2202,26 +2266,6 @@ export interface operations {
             };
         };
     };
-    overview_v1_overview_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Overview"];
-                };
-            };
-        };
-    };
     list_sources_v1_sources_get: {
         parameters: {
             query?: never;
@@ -2237,7 +2281,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SourceWithReliability"][];
+                    "application/json": components["schemas"]["SourceTrust"][];
                 };
             };
         };
@@ -2414,69 +2458,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": string[];
-                };
-            };
-        };
-    };
-    follow_v1_watchlist__ticker__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                ticker: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": string[];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    unfollow_v1_watchlist__ticker__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                ticker: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": string[];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["WatchlistPage"];
                 };
             };
         };

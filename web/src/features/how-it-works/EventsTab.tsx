@@ -1,25 +1,18 @@
 // Tab 2 - from a sentence to a confirmed event. A funnel from articles read to confirmed
 // events (live counts), then each event type as a line with its possible steps as stations:
 // filled when our events reached them, with the count.
-import { api } from "../../api/client";
 import { Term } from "../../shared/Term";
-import { useApi } from "../../shared/useApi";
-import { Flow, Head, setting, type MethodData } from "./MethodPage";
+import { Flow, Head, setting, type TabData } from "./HowItWorksPage";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 
-export function ConnectStep({ method, types }: MethodData) {
-  const coverage = useApi(api.coverage);
-  const cards = useApi(api.companies);
-  const origins = setting(method, "validation", "corroborating_origins") ?? 2;
-  const research = new Map(method.playbooks.map((p) => [p.theme, p.research[0]]));
-  // One window for every row: the pages window (methodology.json "pages"), ending at the
-  // newest article, as the server counts it.
-  const days = setting(method, "pages", "window_days") ?? 30;
-  const outlets = coverage.data ?? [];
-  const recent = (cards.data ?? []).flatMap((c) => c.events)
-    .filter((e) => Date.now() - Date.parse(e.updates[e.updates.length - 1].published_at) < days * 86_400_000);
-  const events = recent.length, confirmed = recent.filter((e) => e.verified).length;
+export function EventsTab({ page }: TabData) {
+  const origins = setting(page, "validation", "corroborating_origins") ?? 2;
+  const research = new Map(page.event_types.map((p) => [p.theme, p.research[0]]));
+  // One window for every row: the pages window (methodology.json "pages"), as the server counts it.
+  const days = setting(page, "pages", "window_days") ?? 30;
+  const outlets = page.outlets;
+  const events = page.recent_events, confirmed = page.recent_confirmed;
   const naming = outlets.reduce((n, c) => n + Math.round(c.articles * c.with_company), 0);
   const used = outlets.reduce((n, c) => n + Math.round(c.articles * c.in_stories), 0);
   const funnel = [
@@ -49,12 +42,12 @@ export function ConnectStep({ method, types }: MethodData) {
         { title: "Join", line: "same company, same story", tip: "News about the same company and event type within the event's time window joins the same event, as its next step." },
         { title: "Confirm", line: `${origins}+ outlets or official`, tip: `Confirmed when ${origins} or more independent outlets report it (copies count once), or the company itself or a regulator filing publishes it.` },
       ]} />
-      <h3 className="hiw-sub">{types.length} kinds of event, and how far our events went</h3>
+      <h3 className="hiw-sub">{page.types.length} kinds of event, and how far our events went</h3>
       <div className="line-row line-head" aria-hidden="true">
         <span>Kind of event · research</span><span>Possible steps · how many of our events reached each</span><span>Our events</span>
       </div>
       <div className="lines">
-        {types.map((t) => {
+        {page.types.map((t) => {
           const why = research.get(t.theme);
           return (
             <div key={t.theme} className="line-row">

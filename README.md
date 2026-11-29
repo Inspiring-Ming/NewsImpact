@@ -86,10 +86,11 @@ src/newsimpact/
   llm/          one budgeted, cached gateway to language models
      every module: __init__.py (what it is) · models.py · logic.py · ports.py · service.py · adapters/
   shared/       event base classes, event bus, text ids, SQLite helper
-  app/          settings · wiring/ (plugins.py: every technology by name) · api/ (one router
-                per area) · monitor.py (the hourly round, step by step) · following.py (which
-                companies we follow) · views/ (what the site shows) · mcp.py (MCP server)
-web/src/        the website: features/<page>/, shared/ (labels, badges, charts, assistant), routes.tsx
+  app/          settings · wiring/ (plugins.py: every technology by name) · monitor.py (the
+                hourly round) · following.py (which companies we follow) · mcp.py (MCP server)
+                api/routes/<page>.py + views/<page>.py: one file each per website page
+web/src/        the website: features/<page>/ (watchlist, event, how-it-works), shared/, routes.tsx
+                one page = one name in features/, api/routes/ and views/ (docs/glossary.md)
 data/reference/ the real curated data, each value with its reason (sources, index members,
                 company names, event types, playbooks, thresholds, model prices)
 data/demo/      fictional data in the same formats   data/eval/  hand-labelled sentences
@@ -114,6 +115,7 @@ schemas/        generated event schemas   scripts/  their export, index lists   
 
 Each change has one test folder to match (tests mirror the code). Moving a step to
 the cloud or a module to another language is a plug-in, not a rewrite.
+Words and where each page lives (one name in the website, the API and the views): [docs/glossary.md](docs/glossary.md).
 What every folder and file does and how they connect: [docs/08-codebase-guide.md](docs/08-codebase-guide.md).
 Everything else, with the reasons behind the design: [docs/03-architecture.md](docs/03-architecture.md).
 Why every source, window and threshold was chosen: [docs/07-coverage-and-settings.md](docs/07-coverage-and-settings.md).

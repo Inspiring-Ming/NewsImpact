@@ -9,7 +9,8 @@ import { useApi } from "./useApi";
 const MAX = 24;
 
 export function Ticker({ refreshKey }: { refreshKey: number }) {
-  const { data } = useApi(api.companies, [refreshKey]);
+  const page = useApi(api.watchlist, [refreshKey]);
+  const data = page.data?.companies;
   const items = (data ?? [])
     .flatMap((c) => c.events.map((e) => {
       const at = Math.max(...e.updates.map((u) => Date.parse(u.published_at)));

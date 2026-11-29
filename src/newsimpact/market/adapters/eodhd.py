@@ -25,6 +25,11 @@ API = "https://eodhd.com/api/eod/{symbol}"
 class MarketDataUnavailable(ValueError):  # noqa: N818 - a state, like WindowNotComplete
     """The vendor could not provide prices (network, quota, unknown symbol)."""
 
+    def __init__(self, message: str, status: int | str | None = None) -> None:
+        super().__init__(message)
+        # 402 / 429: the plan's call allowance is used up; asking again only wastes calls.
+        self.limit_reached = status in (402, 429)
+
 
 class EodhdMarketData:
     version = "eodhd-eod-v1"
@@ -50,7 +55,7 @@ class EodhdMarketData:
         except (httpx.HTTPError, ValueError, KeyError) as exc:
             status = getattr(getattr(exc, "response", None), "status_code", "no response")
             raise MarketDataUnavailable(
-                f"EODHD {symbol}: {type(exc).__name__} ({status})"
+                f"EODHD {symbol}: {type(exc).__name__} ({status})", status
             ) from None
         bars: list[Bar] = []
         for prev, row in itertools.pairwise(rows):

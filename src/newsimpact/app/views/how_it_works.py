@@ -1,5 +1,5 @@
-"""System status for the website: overview counts, source coverage, each event type's
-steps and record (How it works), reading accuracy."""
+"""The How it works page: its settings with reasons, each source's trust and coverage, each
+event type's steps and record, and reading accuracy (the evaluation)."""
 
 from __future__ import annotations
 
@@ -7,34 +7,25 @@ import json
 from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from pydantic import Field
 
-from newsimpact.app.views.companies import CompanyCard, source_names, type_records
+from newsimpact.app.views.companies import CompanyCard, type_records
 from newsimpact.app.views.guidance import CHANCE, GroupRecord
+from newsimpact.llm.models import LlmPreset
+from newsimpact.reliability.logic import PRIOR_MEANS, PRIOR_STRENGTH, PRIOR_WHY
+from newsimpact.reliability.models import ReliabilityScore
 from newsimpact.semantics.logic import FieldScore, score_field
 from newsimpact.semantics.models import Claim, EntityMention
 from newsimpact.shared.events import Model
 from newsimpact.sources.logic import coverage
-from newsimpact.sources.models import Article, OutletCoverage
+from newsimpact.sources.models import Article, OutletCoverage, Source
+from newsimpact.storylines.models import Playbook
 
 if TYPE_CHECKING:  # type hints only: the wiring imports the views' stores
+    from newsimpact.app.views.snapshot import Snapshot
     from newsimpact.app.wiring import Services
-
-
-class Overview(Model):
-    profile: str
-    outlets_enabled: int
-    articles: int
-    articles_24h: int = Field(description="articles published in the last 24 hours")
-    articles_24h_by_source: dict[str, int] = Field(description="source name -> articles, 24 hours")
-    storylines_open: int
-    storylines_resolved: int
-    market_data: str = Field(description="price source, or 'off'")
-    llm: str = Field(description="LLM preset and model, or 'off'")
-    llm_spent_this_month: float | None
-    monitor_every_minutes: float
 
 
 class StepCount(Model):
@@ -109,37 +100,6 @@ class Evaluation(Model):
     event_type_misses: tuple[EvaluationMiss, ...]
 
 
-def overview(svc: Services) -> Overview:
-    storylines = svc.storyline_store.all()
-    resolved = sum(s.status.value == "resolved" for s in storylines)
-    s = svc.settings
-    day_ago = datetime.now(UTC) - timedelta(days=1)
-    last_day = svc.articles.since(day_ago)
-    names = source_names(svc)
-    llm = "off"
-    if svc.llm is not None:
-        llm = f"{s.llm_preset} ({svc.llm.name})"
-    return Overview(
-        profile=s.profile,
-        outlets_enabled=sum(x.enabled for x in svc.sources.listed()),
-        articles=svc.articles.count(),
-        articles_24h=len(last_day),
-        articles_24h_by_source=dict(Counter(names.get(a.source_id, a.source_id) for a in last_day)),
-        storylines_open=len(storylines) - resolved,
-        storylines_resolved=resolved,
-        market_data=(
-            "synthetic demo prices"
-            if s.profile == "demo"
-            else s.market_data
-            if svc.market
-            else "off"
-        ),
-        llm=llm,
-        llm_spent_this_month=svc.llm.spent_this_month() if svc.llm else None,
-        monitor_every_minutes=s.monitor_every_minutes,
-    )
-
-
 def outlet_coverage(
     svc: Services, articles: Sequence[Article], with_company: set[str]
 ) -> list[OutletCoverage]:
@@ -187,3 +147,52 @@ def evaluation(svc: Services) -> Evaluation:
 # ------------------------------------------------------------ watchlist
 # Plain answers are written here once, so the website and any client read the same words.
 # Vocabulary: an "event" (e.g. a leadership change) is made of dated "updates".
+
+
+# ------------------------------------------------------------ the page
+class SourcePrior(Model):
+    start: float = Field(description="chance a report of this kind holds up, before any record")
+    why: str
+
+
+class SourceTrust(Model):
+    source: Source
+    reliability: ReliabilityScore
+    enabled: bool
+
+
+class HowItWorksPage(Model):
+    """Everything the How it works page shows, in one answer."""
+
+    settings: dict[str, Any] = Field(description="methodology.json: every setting with its reason")
+    event_types: tuple[Playbook, ...] = Field(
+        description="playbooks.json: steps, windows, research"
+    )
+    source_priors: dict[str, SourcePrior]
+    prior_strength: float = Field(description="the starting estimate counts as this many reports")
+    llm_presets: dict[str, LlmPreset]
+    llm_preset_in_use: str
+    sources: tuple[SourceTrust, ...] = Field(description="tab 1: each source's trust score")
+    outlets: tuple[OutletCoverage, ...] = Field(description="each source's volume and use")
+    types: tuple[TypeStats, ...] = Field(description="tabs 2 and 3: each event type's record")
+    recent_events: int = Field(description="events with an update in the pages window")
+    recent_confirmed: int
+
+
+def how_it_works(svc: Services, snap: Snapshot) -> HowItWorksPage:
+    raw = json.loads((svc.settings.reference_dir / "methodology.json").read_text())
+    enabled = {s.source_id: s.enabled for s in svc.sources.listed()}
+    since = datetime.now(UTC) - timedelta(days=int(raw["pages"]["window_days"]))
+    recent = [e for c in snap.companies for e in c.events if e.updates[-1].published_at >= since]
+    return HowItWorksPage(
+        settings=raw, event_types=tuple(svc.playbooks.playbooks()),
+        source_priors={t.value: SourcePrior(start=m, why=PRIOR_WHY[t])
+                       for t, m in PRIOR_MEANS.items()},
+        prior_strength=PRIOR_STRENGTH, llm_presets=svc.llm_presets,
+        llm_preset_in_use=svc.settings.llm_preset,
+        sources=tuple(SourceTrust(source=s, reliability=svc.reliability.score_source(s.source_id),
+                                  enabled=enabled.get(s.source_id, True))
+                      for s in svc.reliability.sources()),
+        outlets=snap.outlets, types=snap.types,
+        recent_events=len(recent), recent_confirmed=sum(e.verified for e in recent),
+    )  # fmt: skip

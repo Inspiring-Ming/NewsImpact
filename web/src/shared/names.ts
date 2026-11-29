@@ -10,13 +10,13 @@ interface Names { titles: Map<string, string>; sources: Map<string, string> }
 let cache: Promise<Names> | null = null;
 
 function load(): Promise<Names> {
-  cache ??= Promise.all([api.method(), api.sources()]).then(([m, s]) => {
+  cache ??= api.howItWorks().then((m) => {
     const titles = new Map<string, string>();
-    for (const p of m.playbooks) {
+    for (const p of m.event_types) {
       if (p.title) titles.set(p.theme, p.title);
       for (const st of p.stages) if (st.title) titles.set(st.name, st.title);
     }
-    const sources = new Map(s.map((x) => [x.source.source_id, x.source.name.split(" - ")[0]]));
+    const sources = new Map(m.sources.map((x) => [x.source.source_id, x.source.name.split(" - ")[0]]));
     return { titles, sources };
   }).catch(() => ({ titles: new Map(), sources: new Map() }));
   return cache;

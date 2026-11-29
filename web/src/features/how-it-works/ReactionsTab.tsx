@@ -3,7 +3,7 @@
 // alone would give (tick). A verdict only from enough events.
 import { CHANCE_WORDS, EXPECT, pct, verdictText } from "../../shared/labels";
 import { Term } from "../../shared/Term";
-import { Flow, Head, setting, type MethodData } from "./MethodPage";
+import { Flow, Head, setting, type TabData } from "./HowItWorksPage";
 
 /** 95% Wilson interval for k of n: the range the true share plausibly lies in. */
 function wilson(k: number, n: number, z = 1.96): [number, number] {
@@ -14,8 +14,8 @@ function wilson(k: number, n: number, z = 1.96): [number, number] {
 const at = (x: number) => `${x * 100}%`;
 const GLYPH: Record<string, string> = { up: "↑", down: "↓", flat: "→", uncertain: "↕" };
 
-export function VerifyStep({ method, types }: MethodData) {
-  const min = setting(method, "validation", "min_events_for_calibration") ?? 20;
+export function ReactionsTab({ page }: TabData) {
+  const min = setting(page, "validation", "min_events_for_calibration") ?? 20;
   return (
     <section className="hiw">
       <Head kicker="Step 3 · Market" title="Does this news move the stock as research says?"
@@ -31,7 +31,7 @@ export function VerifyStep({ method, types }: MethodData) {
           <div className="fp-track">{[0, 0.25, 0.5, 0.75, 1].map((x) => <i key={x} style={{ left: at(x) }}>{Math.round(x * 100)}%</i>)}</div>
           <span />
         </div>
-        {types.map((t) => (
+        {page.types.map((t) => (
           <div key={t.theme} className="fp-group" role="rowgroup">
             <div className="fp-group-name">{t.title}</div>
             {t.cases.map((c) => {

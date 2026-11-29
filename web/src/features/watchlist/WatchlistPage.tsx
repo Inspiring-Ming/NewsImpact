@@ -11,7 +11,7 @@ import { useApi } from "../../shared/useApi";
 import { PriorityBoard, priorityCount } from "./PriorityBoard";
 import { ImpactMap } from "./ImpactMap";
 import { KpiDetail, type Kpi } from "./KpiDetail";
-import { WatchlistTable } from "./WatchlistTable";
+import { EventFeed } from "./EventFeed";
 
 const PAGE = 12;
 const MARKETS = [["all", "All markets"], ["US", "🇺🇸 United States"], ["AU", "🇦🇺 Australia"]] as const;
@@ -26,8 +26,9 @@ const SORTS: Record<string, { label: string; key: (c: S["CompanyCard"]) => numbe
 };
 
 export function WatchlistPage({ refreshKey }: { refreshKey: number }) {
-  const { data, error, loading } = useApi(api.companies, [refreshKey]);
-  const overview = useApi(api.overview, [refreshKey]);
+  const answer = useApi(api.watchlist, [refreshKey]);  // the whole page in one answer
+  const { error, loading } = answer;
+  const data = answer.data?.companies, news = answer.data?.news;
   const { starred, toggle } = useStarred();
   const [view, setView] = useState<View>("events");
   const chosen = useRef(false); // once the visitor picks a view, never switch it for them
@@ -61,7 +62,7 @@ export function WatchlistPage({ refreshKey }: { refreshKey: number }) {
   const scope = all.filter((c) => (view !== "mine" || starred.has(c.ticker)) &&
     (market === "all" || c.country === market) && (sector === "all" || c.sector === sector));
   const inNews = scope.filter((c) => c.articles_24h > 0).length;
-  const news24h = scoped ? scope.reduce((n, c) => n + c.articles_24h, 0) : overview.data?.articles_24h;
+  const news24h = scoped ? scope.reduce((n, c) => n + c.articles_24h, 0) : news?.articles_24h;
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const current = Math.min(page, pages - 1);
   const change = (f: () => void) => { f(); setPage(0); };
@@ -83,7 +84,7 @@ export function WatchlistPage({ refreshKey }: { refreshKey: number }) {
             biggest ? `${biggest.c.name} vs ${biggest.c.index_name} · ${eventLabel(biggest.e)}` : "no measured move in this view",
             biggest ? (biggest.e.stock_move! < 0 ? "bad" : "good") : undefined],
           ["news", <Term id="news24h">{view === "mine" ? "News on my companies, 24 h" : "News in 24 hours"}</Term>, news24h ?? "–",
-            view === "mine" ? `${inNews} of your ${scope.length} companies in the news` : `about ${inNews} companies · from ${overview.data?.outlets_enabled ?? "–"} sources`, undefined],
+            view === "mine" ? `${inNews} of your ${scope.length} companies in the news` : `about ${inNews} companies · from ${news?.sources_enabled ?? "–"} sources`, undefined],
         ] as [Kpi, ReactNode, ReactNode, string, Tone | undefined][]).map(([id, label, value, sub, tone]) => (
           <button key={id} className={`fact kpi-btn ${open === id ? "open" : ""}`} aria-expanded={open === id}
                   onClick={() => setOpen(open === id ? null : id)}>
@@ -96,7 +97,7 @@ export function WatchlistPage({ refreshKey }: { refreshKey: number }) {
           </button>
         ))}
       </div>
-      {open && data && <KpiDetail kpi={open} companies={rows} newsCompanies={scope} overview={scoped ? null : overview.data} />}
+      {open && data && <KpiDetail kpi={open} companies={rows} newsCompanies={scope} news={news ?? null} narrowed={scoped} />}
 
       <div className="toolbar">
         <input className="search" type="search" placeholder="Search company or ticker" value={query}
@@ -124,7 +125,7 @@ export function WatchlistPage({ refreshKey }: { refreshKey: number }) {
              empty={data && rows.length === 0 && (view === "mine"
                ? <p>No companies followed yet. Click ☆ next to a company, or search for one, to follow it here.</p>
                : <p>No companies match these filters.</p>)}>
-        <WatchlistTable rows={rows.slice(current * PAGE, current * PAGE + PAGE)} starred={starred} onStar={toggle} byDay={sort === "latest"} />
+        <EventFeed rows={rows.slice(current * PAGE, current * PAGE + PAGE)} starred={starred} onStar={toggle} byDay={sort === "latest"} />
         <div className="pager">
           <span className="muted small">{current * PAGE + 1}–{Math.min(rows.length, current * PAGE + PAGE)} of {rows.length}</span>
           <button className="small" disabled={current === 0} onClick={() => setPage(current - 1)}>← Previous</button>

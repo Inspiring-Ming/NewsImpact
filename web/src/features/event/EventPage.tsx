@@ -9,23 +9,21 @@ import { Fact, State, Tabs } from "../../shared/ui";
 import { useApi } from "../../shared/useApi";
 import type { EventData } from "./context";
 import { Overview } from "./Overview";
-import { Scorecard } from "./Scorecard";
+import { ExpectedVsActual } from "./ExpectedVsActual";
 import { Updates } from "./Updates";
 import { PriorityBadge, Signals, SourceBadge } from "../../shared/badges";
 
 const TABS: { id: string; label: string; component: ComponentType<EventData> }[] = [
   { id: "overview", label: "Overview", component: Overview },
   { id: "updates", label: "Updates", component: Updates },
-  { id: "reaction", label: "Expected vs actual", component: Scorecard },
+  { id: "reaction", label: "Expected vs actual", component: ExpectedVsActual },
 ];
 
 export function EventPage({ id }: { id: string }) {
-  const summary = useApi(() => api.eventSummary(id), [id]);
-  const storyline = useApi(() => api.storyline(id), [id]);
-  const assessment = useApi(() => api.assessment(id), [id]);
-  const prices = useApi(() => api.prices(id), [id]);
+  const page = useApi(() => api.event(id), [id]);  // the whole page in one answer
   const [tab, setTab] = useState(TABS[0].id);
-  const company = summary.data, card = company?.events[0], s = storyline.data, a = assessment.data;
+  const company = page.data?.company, card = company?.events[0], s = page.data?.storyline, a = page.data?.assessment;
+  const prices = { data: page.data?.prices ?? null };
   const country = company ? COUNTRY[company.country] : undefined;
   const checks = a ? a.stages.flatMap((st) => st.decisions).filter((d) => ["consistent", "inconsistent", "not_significant"].includes(d.verdict)) : [];
   const measured = checks, hits = checks.filter((d) => d.verdict === "consistent").length;
@@ -33,7 +31,7 @@ export function EventPage({ id }: { id: string }) {
   return (
     <>
       <a className="back" href="#/">← Watchlist</a>
-      <State error={summary.error ?? storyline.error ?? assessment.error} loading={!company || !card || !s || !a}>
+      <State error={page.error} loading={!company || !card || !s || !a}>
         {company && card && s && a && (
           <>
             <header className="event-head">

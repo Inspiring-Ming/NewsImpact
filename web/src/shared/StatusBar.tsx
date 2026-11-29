@@ -5,13 +5,12 @@ import { api } from "../api/client";
 import { useApi } from "./useApi";
 
 export function StatusBar({ onChanged }: { onChanged: () => void }) {
-  const overview = useApi(api.overview);
   const monitor = useApi(api.monitor);
-  const me = useApi(api.me);
+  const me = useApi(api.account);
   const owner = me.data?.admin ?? false;
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const o = overview.data;
+  const o = monitor.data;
   const demo = o?.profile === "demo";
   const empty = demo && (o?.articles ?? 0) === 0;
 
@@ -19,7 +18,7 @@ export function StatusBar({ onChanged }: { onChanged: () => void }) {
     setBusy(true);
     setNote(null);
     try { await run(); onChanged(); } catch (e) { setNote((e as Error).message); }
-    finally { setBusy(false); overview.reload(); monitor.reload(); }
+    finally { setBusy(false); monitor.reload(); }
   };
 
   const last = monitor.data?.last_round_at;
@@ -29,7 +28,7 @@ export function StatusBar({ onChanged }: { onChanged: () => void }) {
       <span className="status-text">
         {demo ? "Demo data (fictional companies)" : "Live"}
         {last && ` · updated ${new Date(last).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`}
-        {!demo && o?.monitor_every_minutes ? ` · updates every ${o.monitor_every_minutes} min` : ""}
+        {!demo && o?.every_minutes ? ` · updates every ${o.every_minutes} min` : ""}
       </span>
       {!owner ? null : empty ? (
         <button className="small primary" disabled={busy} onClick={() => act(api.loadDemo)}>{busy ? "Loading…" : "Load demo"}</button>

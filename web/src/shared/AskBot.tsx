@@ -36,14 +36,14 @@ export function AskBot({ eventId }: { eventId?: string }) {
     if (!open) return;
     let live = true;
     const load = eventId
-      ? api.eventSummary(eventId).then((c) => {
+      ? api.event(eventId).then(({ company: c }) => {
           const e = c.events[0];
           if (!live) return;
           setContext(`${c.name} · ${eventLabel(e)}`);
           setSuggestions([`Why did ${c.name}'s stock move?`, `Who reported this ${eventLabel(e).toLowerCase()}, and is it confirmed?`,
                           `What other events did ${c.name} have recently?`]);
         })
-      : api.companies().then((cs) => {
+      : api.watchlist().then(({ companies: cs }) => {
           const moves = cs.flatMap((c) => c.events.filter((e) => e.stock_move != null).map((e) => ({ c, m: Math.abs(e.stock_move!) })));
           const top = moves.sort((a, b) => b.m - a.m)[0]?.c;
           if (!live) return;

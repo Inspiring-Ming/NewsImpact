@@ -1,6 +1,35 @@
 {
   "components": {
     "schemas": {
+      "Account": {
+        "additionalProperties": false,
+        "properties": {
+          "admin": {
+            "default": false,
+            "title": "Admin",
+            "type": "boolean"
+          },
+          "alerts": {
+            "default": "off",
+            "title": "Alerts",
+            "type": "string"
+          },
+          "guest": {
+            "default": false,
+            "title": "Guest",
+            "type": "boolean"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "Account",
+        "type": "object"
+      },
       "Answer": {
         "additionalProperties": false,
         "properties": {
@@ -1016,6 +1045,38 @@
         "title": "EventCard",
         "type": "object"
       },
+      "EventPage": {
+        "additionalProperties": false,
+        "properties": {
+          "assessment": {
+            "$ref": "#/components/schemas/Assessment"
+          },
+          "company": {
+            "$ref": "#/components/schemas/CompanyCard"
+          },
+          "prices": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PricePath"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "storyline": {
+            "$ref": "#/components/schemas/Storyline"
+          }
+        },
+        "required": [
+          "company",
+          "storyline",
+          "assessment",
+          "prices"
+        ],
+        "title": "EventPage",
+        "type": "object"
+      },
       "Expectation": {
         "additionalProperties": false,
         "description": "How this kind of event usually moves the share price, for one case, with its source.\n\n`when` picks the case: the company's part in a deal (buyer, target, seller), the\nresults reading (e.g. 'better than expected'), or the stage the event opened with.",
@@ -1236,6 +1297,97 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HowItWorksPage": {
+        "additionalProperties": false,
+        "description": "Everything the How it works page shows, in one answer.",
+        "properties": {
+          "event_types": {
+            "description": "playbooks.json: steps, windows, research",
+            "items": {
+              "$ref": "#/components/schemas/Playbook"
+            },
+            "title": "Event Types",
+            "type": "array"
+          },
+          "llm_preset_in_use": {
+            "title": "Llm Preset In Use",
+            "type": "string"
+          },
+          "llm_presets": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LlmPreset"
+            },
+            "title": "Llm Presets",
+            "type": "object"
+          },
+          "outlets": {
+            "description": "each source's volume and use",
+            "items": {
+              "$ref": "#/components/schemas/OutletCoverage"
+            },
+            "title": "Outlets",
+            "type": "array"
+          },
+          "prior_strength": {
+            "description": "the starting estimate counts as this many reports",
+            "title": "Prior Strength",
+            "type": "number"
+          },
+          "recent_confirmed": {
+            "title": "Recent Confirmed",
+            "type": "integer"
+          },
+          "recent_events": {
+            "description": "events with an update in the pages window",
+            "title": "Recent Events",
+            "type": "integer"
+          },
+          "settings": {
+            "additionalProperties": true,
+            "description": "methodology.json: every setting with its reason",
+            "title": "Settings",
+            "type": "object"
+          },
+          "source_priors": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SourcePrior"
+            },
+            "title": "Source Priors",
+            "type": "object"
+          },
+          "sources": {
+            "description": "tab 1: each source's trust score",
+            "items": {
+              "$ref": "#/components/schemas/SourceTrust"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "types": {
+            "description": "tabs 2 and 3: each event type's record",
+            "items": {
+              "$ref": "#/components/schemas/TypeStats"
+            },
+            "title": "Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "settings",
+          "event_types",
+          "source_priors",
+          "prior_strength",
+          "llm_presets",
+          "llm_preset_in_use",
+          "sources",
+          "outlets",
+          "types",
+          "recent_events",
+          "recent_confirmed"
+        ],
+        "title": "HowItWorksPage",
+        "type": "object"
+      },
       "LabelScore": {
         "additionalProperties": false,
         "properties": {
@@ -1322,65 +1474,22 @@
         "title": "MarketChannel",
         "type": "string"
       },
-      "Method": {
-        "additionalProperties": false,
-        "description": "Every setting with its reason - what the website's \"How it works\" page shows.",
-        "properties": {
-          "late_report_days": {
-            "title": "Late Report Days",
-            "type": "integer"
-          },
-          "llm_preset_in_use": {
-            "title": "Llm Preset In Use",
-            "type": "string"
-          },
-          "llm_presets": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/LlmPreset"
-            },
-            "title": "Llm Presets",
-            "type": "object"
-          },
-          "methodology": {
-            "additionalProperties": true,
-            "title": "Methodology",
-            "type": "object"
-          },
-          "playbooks": {
-            "items": {
-              "$ref": "#/components/schemas/Playbook"
-            },
-            "title": "Playbooks",
-            "type": "array"
-          },
-          "prior_strength": {
-            "description": "the starting estimate counts as this many reports",
-            "title": "Prior Strength",
-            "type": "number"
-          },
-          "source_priors": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/SourcePrior"
-            },
-            "title": "Source Priors",
-            "type": "object"
-          }
-        },
-        "required": [
-          "methodology",
-          "playbooks",
-          "late_report_days",
-          "llm_presets",
-          "llm_preset_in_use",
-          "source_priors",
-          "prior_strength"
-        ],
-        "title": "Method",
-        "type": "object"
-      },
       "MonitorStatus": {
         "additionalProperties": false,
         "properties": {
+          "articles": {
+            "description": "articles stored",
+            "title": "Articles",
+            "type": "integer"
+          },
+          "events_open": {
+            "title": "Events Open",
+            "type": "integer"
+          },
+          "events_resolved": {
+            "title": "Events Resolved",
+            "type": "integer"
+          },
           "every_minutes": {
             "title": "Every Minutes",
             "type": "number"
@@ -1417,13 +1526,46 @@
               }
             ],
             "title": "Last Round At"
+          },
+          "llm": {
+            "description": "AI preset and model, or 'off'",
+            "title": "Llm",
+            "type": "string"
+          },
+          "llm_spent_this_month": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Llm Spent This Month"
+          },
+          "market_data": {
+            "description": "price source, or 'off'",
+            "title": "Market Data",
+            "type": "string"
+          },
+          "profile": {
+            "description": "demo (fictional data) or live",
+            "title": "Profile",
+            "type": "string"
           }
         },
         "required": [
+          "profile",
           "every_minutes",
           "last_round_at",
           "last_new_articles",
-          "last_assessments_updated"
+          "last_assessments_updated",
+          "articles",
+          "events_open",
+          "events_resolved",
+          "market_data",
+          "llm",
+          "llm_spent_this_month"
         ],
         "title": "MonitorStatus",
         "type": "object"
@@ -1456,6 +1598,44 @@
           "published_at"
         ],
         "title": "NewsItem",
+        "type": "object"
+      },
+      "NewsToday": {
+        "additionalProperties": false,
+        "properties": {
+          "articles_24h": {
+            "description": "articles published in the last 24 hours",
+            "title": "Articles 24H",
+            "type": "integer"
+          },
+          "by_source": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "source name -> those articles",
+            "title": "By Source",
+            "type": "object"
+          },
+          "source_order": {
+            "description": "enabled sources in list order (colours)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Order",
+            "type": "array"
+          },
+          "sources_enabled": {
+            "title": "Sources Enabled",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sources_enabled",
+          "articles_24h",
+          "by_source",
+          "source_order"
+        ],
+        "title": "NewsToday",
         "type": "object"
       },
       "OutletCoverage": {
@@ -1510,84 +1690,6 @@
           "stages_first"
         ],
         "title": "OutletCoverage",
-        "type": "object"
-      },
-      "Overview": {
-        "additionalProperties": false,
-        "properties": {
-          "articles": {
-            "title": "Articles",
-            "type": "integer"
-          },
-          "articles_24h": {
-            "description": "articles published in the last 24 hours",
-            "title": "Articles 24H",
-            "type": "integer"
-          },
-          "articles_24h_by_source": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "description": "source name -> articles, 24 hours",
-            "title": "Articles 24H By Source",
-            "type": "object"
-          },
-          "llm": {
-            "description": "LLM preset and model, or 'off'",
-            "title": "Llm",
-            "type": "string"
-          },
-          "llm_spent_this_month": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Llm Spent This Month"
-          },
-          "market_data": {
-            "description": "price source, or 'off'",
-            "title": "Market Data",
-            "type": "string"
-          },
-          "monitor_every_minutes": {
-            "title": "Monitor Every Minutes",
-            "type": "number"
-          },
-          "outlets_enabled": {
-            "title": "Outlets Enabled",
-            "type": "integer"
-          },
-          "profile": {
-            "title": "Profile",
-            "type": "string"
-          },
-          "storylines_open": {
-            "title": "Storylines Open",
-            "type": "integer"
-          },
-          "storylines_resolved": {
-            "title": "Storylines Resolved",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "profile",
-          "outlets_enabled",
-          "articles",
-          "articles_24h",
-          "articles_24h_by_source",
-          "storylines_open",
-          "storylines_resolved",
-          "market_data",
-          "llm",
-          "llm_spent_this_month",
-          "monitor_every_minutes"
-        ],
-        "title": "Overview",
         "type": "object"
       },
       "Playbook": {
@@ -2107,22 +2209,7 @@
         "title": "SourcePrior",
         "type": "object"
       },
-      "SourceType": {
-        "description": "Kind of outlet. Sets the starting reliability before any track record exists.",
-        "enum": [
-          "wire",
-          "major_outlet",
-          "aggregator",
-          "regulatory_filing",
-          "company_press_release",
-          "blog",
-          "social",
-          "unknown"
-        ],
-        "title": "SourceType",
-        "type": "string"
-      },
-      "SourceWithReliability": {
+      "SourceTrust": {
         "additionalProperties": false,
         "properties": {
           "enabled": {
@@ -2141,8 +2228,23 @@
           "reliability",
           "enabled"
         ],
-        "title": "SourceWithReliability",
+        "title": "SourceTrust",
         "type": "object"
+      },
+      "SourceType": {
+        "description": "Kind of outlet. Sets the starting reliability before any track record exists.",
+        "enum": [
+          "wire",
+          "major_outlet",
+          "aggregator",
+          "regulatory_filing",
+          "company_press_release",
+          "blog",
+          "social",
+          "unknown"
+        ],
+        "title": "SourceType",
+        "type": "string"
       },
       "StageChannelCalibration": {
         "additionalProperties": false,
@@ -2582,6 +2684,28 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "WatchlistPage": {
+        "additionalProperties": false,
+        "description": "Everything the Watchlist page shows, in one answer.",
+        "properties": {
+          "companies": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyCard"
+            },
+            "title": "Companies",
+            "type": "array"
+          },
+          "news": {
+            "$ref": "#/components/schemas/NewsToday"
+          }
+        },
+        "required": [
+          "news",
+          "companies"
+        ],
+        "title": "WatchlistPage",
+        "type": "object"
+      },
       "WindowCalibration": {
         "additionalProperties": false,
         "description": "Across all storylines: how long until the next stage, versus the configured window?",
@@ -2674,33 +2798,29 @@
         "summary": "Health"
       }
     },
-    "/v1/alerts": {
+    "/v1/account": {
       "get": {
-        "description": "Does this user have an alert channel? ('on' / 'off'; the channel stays secret).",
-        "operationId": "alerts_status_v1_alerts_get",
+        "description": "Who is asking, and what they may do (the website hides what they may not).",
+        "operationId": "account_v1_account_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Alerts Status V1 Alerts Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Account"
                 }
               }
             },
             "description": "Successful Response"
           }
         },
-        "summary": "Alerts Status"
+        "summary": "Account"
       }
     },
-    "/v1/alerts/test": {
+    "/v1/account/alerts/test": {
       "post": {
-        "description": "Send one test message to every channel of this user.",
-        "operationId": "alerts_test_v1_alerts_test_post",
+        "description": "Send one test message to every alert channel of this person.",
+        "operationId": "alerts_test_v1_account_alerts_test_post",
         "responses": {
           "200": {
             "content": {
@@ -2709,7 +2829,7 @@
                   "additionalProperties": {
                     "type": "string"
                   },
-                  "title": "Response Alerts Test V1 Alerts Test Post",
+                  "title": "Response Alerts Test V1 Account Alerts Test Post",
                   "type": "object"
                 }
               }
@@ -2718,6 +2838,112 @@
           }
         },
         "summary": "Alerts Test"
+      }
+    },
+    "/v1/account/starred": {
+      "get": {
+        "operationId": "starred_v1_account_starred_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Starred V1 Account Starred Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Starred"
+      }
+    },
+    "/v1/account/starred/{ticker}": {
+      "delete": {
+        "operationId": "unstar_v1_account_starred__ticker__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "title": "Ticker",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Unstar V1 Account Starred  Ticker  Delete",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unstar"
+      },
+      "put": {
+        "operationId": "star_v1_account_starred__ticker__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "title": "Ticker",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Star V1 Account Starred  Ticker  Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Star"
       }
     },
     "/v1/articles": {
@@ -2842,7 +3068,7 @@
     },
     "/v1/companies": {
       "get": {
-        "description": "Every company we follow: sector, latest news, and its events with stock moves.\nFrom the latest snapshot (computed once per round); its JSON is made once per\nsnapshot and reused for every visitor until the next round.",
+        "description": "Every followed company with its events (the latest snapshot).",
         "operationId": "companies_v1_companies_get",
         "responses": {
           "200": {
@@ -2865,7 +3091,7 @@
     },
     "/v1/coverage": {
       "get": {
-        "description": "Evidence for which sources to keep, add or drop (docs/07). From the snapshot.",
+        "description": "Each source's volume and use (which to keep, add or drop; docs/07).",
         "operationId": "coverage_v1_coverage_get",
         "responses": {
           "200": {
@@ -2910,8 +3136,8 @@
     },
     "/v1/evaluation": {
       "get": {
-        "description": "Analysis quality on the hand-labelled set. Computed once per server start: the\nlabelled set and the reading chain only change with a deploy, and the website shows\nit on every visit (with an LLM preset each run would cost money).",
-        "operationId": "evaluation_v1_evaluation_get",
+        "description": "Reading quality on the hand-labelled set, computed once per server start (it only\nchanges with a deploy, and with an AI preset each run costs money).",
+        "operationId": "reading_accuracy_v1_evaluation_get",
         "responses": {
           "200": {
             "content": {
@@ -2924,35 +3150,12 @@
             "description": "Successful Response"
           }
         },
-        "summary": "Evaluation"
+        "summary": "Reading Accuracy"
       }
     },
-    "/v1/event-types": {
+    "/v1/events/{event_id}": {
       "get": {
-        "description": "Each event type: its steps and how often they happened, how many events are\nconfirmed, and how they moved stocks against the research (from the latest round).",
-        "operationId": "event_types_v1_event_types_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/TypeStats"
-                  },
-                  "title": "Response Event Types V1 Event Types Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Event Types"
-      }
-    },
-    "/v1/events/{event_id}/summary": {
-      "get": {
-        "operationId": "event_summary_v1_events__event_id__summary_get",
+        "operationId": "event_v1_events__event_id__get",
         "parameters": [
           {
             "in": "path",
@@ -2969,7 +3172,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CompanyCard"
+                  "$ref": "#/components/schemas/EventPage"
                 }
               }
             },
@@ -2986,46 +3189,26 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Event Summary"
+        "summary": "Event"
       }
     },
-    "/v1/me": {
+    "/v1/how-it-works": {
       "get": {
-        "description": "Who is asking, and whether they may change things (the website hides what not).",
-        "operationId": "me_v1_me_get",
+        "description": "Settings with reasons, sources' trust, each event type's steps and record.",
+        "operationId": "page_v1_how_it_works_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Me V1 Me Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/HowItWorksPage"
                 }
               }
             },
             "description": "Successful Response"
           }
         },
-        "summary": "Me"
-      }
-    },
-    "/v1/method": {
-      "get": {
-        "operationId": "method_v1_method_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Method"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Method"
+        "summary": "Page"
       }
     },
     "/v1/monitor": {
@@ -3065,24 +3248,6 @@
         "summary": "Run Monitor Round"
       }
     },
-    "/v1/overview": {
-      "get": {
-        "operationId": "overview_v1_overview_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Overview"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Overview"
-      }
-    },
     "/v1/sources": {
       "get": {
         "operationId": "list_sources_v1_sources_get",
@@ -3092,7 +3257,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/SourceWithReliability"
+                    "$ref": "#/components/schemas/SourceTrust"
                   },
                   "title": "Response List Sources V1 Sources Get",
                   "type": "array"
@@ -3245,7 +3410,7 @@
     },
     "/v1/storylines/{storyline_id}/assessment": {
       "get": {
-        "description": "Evidence check of every update, conclusion and notes (with provenance).\n\nThe latest stored assessment from monitoring, else assessed now.",
+        "description": "Evidence check of every update (the latest stored one, else assessed now).",
         "operationId": "assess_storyline_v1_storylines__storyline_id__assessment_get",
         "parameters": [
           {
@@ -3285,7 +3450,6 @@
     },
     "/v1/storylines/{storyline_id}/prices": {
       "get": {
-        "description": "Stock vs. its index around the event (rebased to 100); null without price data.",
         "operationId": "storyline_prices_v1_storylines__storyline_id__prices_get",
         "parameters": [
           {
@@ -3333,18 +3497,14 @@
     },
     "/v1/watchlist": {
       "get": {
-        "description": "The companies this user follows (alerts are sent for them).",
+        "description": "Every followed company with its events, and the news of the last 24 hours. The\ncompanies' JSON (~0.5 MB) is made once per snapshot and reused until the next round.",
         "operationId": "watchlist_v1_watchlist_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "type": "string"
-                  },
-                  "title": "Response Watchlist V1 Watchlist Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/WatchlistPage"
                 }
               }
             },
@@ -3352,90 +3512,6 @@
           }
         },
         "summary": "Watchlist"
-      }
-    },
-    "/v1/watchlist/{ticker}": {
-      "delete": {
-        "operationId": "unfollow_v1_watchlist__ticker__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "ticker",
-            "required": true,
-            "schema": {
-              "title": "Ticker",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "type": "string"
-                  },
-                  "title": "Response Unfollow V1 Watchlist  Ticker  Delete",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Unfollow"
-      },
-      "put": {
-        "operationId": "follow_v1_watchlist__ticker__put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "ticker",
-            "required": true,
-            "schema": {
-              "title": "Ticker",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "type": "string"
-                  },
-                  "title": "Response Follow V1 Watchlist  Ticker  Put",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Follow"
       }
     }
   }

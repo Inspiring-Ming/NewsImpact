@@ -74,12 +74,24 @@ every company in its `entities.json` is followed.
 
 ```
 browser ─▶ web/src/routes.tsx ─▶ features/<page>/ ─▶ shared/useApi + api/client.ts
-        ─▶ GET /v1/... ─▶ app/api/auth.py (who is it?) ─▶ app/api/routes/<area>.py
-        ─▶ app/views/<view>.py (shape it) ─▶ module services and stores ─▶ JSON back
+        ─▶ GET /v1/<page> ─▶ app/api/auth.py (who is it?) ─▶ app/api/routes/<page>.py
+        ─▶ app/views/<page>.py (shape it) ─▶ module services and stores ─▶ JSON back
 ```
 
-Example, the watchlist: `WatchlistPage.tsx` calls `api.companies()` →
-`GET /v1/companies` → `routes/companies.py` → `views/snapshot.latest()`, the
+**One page = one name in three places, and one call** (the [glossary](glossary.md) has the map):
+
+| Page | Website | API (one call) | Shapes the data |
+|---|---|---|---|
+| Watchlist | `features/watchlist/` | `GET /v1/watchlist` → `routes/watchlist.py` | `views/watchlist.py` (+ the cards in the snapshot) |
+| Event | `features/event/` | `GET /v1/events/{id}` → `routes/event.py` | `views/event.py` |
+| How it works | `features/how-it-works/` | `GET /v1/how-it-works` → `routes/how_it_works.py` | `views/how_it_works.py` |
+| on every page | `shared/starred.ts`, `StatusBar`, `AskBot` | `/v1/account`, `/v1/monitor`, `/v1/assistant` | `routes/account.py`, `monitor.py`, `assistant.py` |
+
+`routes/data.py` holds raw data for API users and tools (companies, storylines, sources,
+articles, calibration, evaluation); the website does not use it.
+
+Example, the watchlist: `WatchlistPage.tsx` calls `api.watchlist()` →
+`GET /v1/watchlist` → `routes/watchlist.py` → `views/snapshot.latest()`, the
 snapshot the last round published. It was built by `views/companies.companies()`,
 which reads stored events, assessments, prices and briefs, and adds each event's
 priority and checklist (`views/guidance.py`). Pages never re-read every article (a round reads
@@ -127,12 +139,14 @@ Every module has the same files, so each reads the same way:
 | `api/__init__.py` | `create_app()`: the routers in `ROUTES`, sign-in on every `/v1` route, the website at `/` | adding an area of endpoints |
 | `api/auth.py` | `current_user`, `admin_user`: who is calling, are they allowed | changing access rules |
 | `api/context.py` | what every router may use (services, monitor, per-process cache) | rarely |
-| `api/routes/*.py` | one file per area: `system`, `companies`, `storylines`, `sources`, `alerts`, `monitor`, `assistant` | adding or changing endpoints |
+| `api/routes/*.py` | one file per page (`watchlist`, `event`, `how_it_works`), plus `account` (who you are, starred companies), `monitor` (status, update now), `assistant`, and `data` (raw data for API users) | adding a page (one file + one line in `ROUTES`) or changing endpoints |
 | `mcp.py` | MCP server: the assistant's tools for AI assistants (Claude Desktop, Claude Code), over stdio; `make mcp` | offering a new tool to outside AIs (add it to the toolbox instead) |
 | `views/companies.py` | followed companies and their events for the website: cards, measures (move and its days, moves shared with another event, a small line of the stock vs its index), the company's part in a deal, the expected move for its case, the record of past events of that case (without this event), facts for briefs | showing new data about events |
 | `views/guidance.py` | priority (Act now / Check / Background) and "what to check now" rules; `group_record()`: did a case's events move as research expects, judged against chance | changing urgency, the checklist or how a record is judged |
 | `views/briefs.py` | three-line briefs: AI prompt, safety checks, rules fallback, brief store | changing the brief |
-| `views/system.py` | overview counts, source coverage, reading accuracy, `TypeStats` per event type (`GET /v1/event-types`) | changing status numbers |
+| `views/watchlist.py` | the Watchlist page: the news of the last 24 hours (the companies come from the snapshot) | changing the watchlist's key numbers |
+| `views/event.py` | the Event page in one answer: the card, its updates, the reaction check, the price path | changing what an event page shows |
+| `views/how_it_works.py` | the How it works page in one answer; `TypeStats` per event type, source coverage, reading accuracy (`evaluation`) | changing How it works |
 | `views/snapshot.py` | what pages read, computed once per round: company cards, coverage per company and source, event-type records (`types`), with time and reading method; its store | adding a page that reads many articles or events |
 | `views/news_data.py` | what the assistant's tools may read (snapshot + stored articles), formatted as on the website | giving the AI more facts to look up |
 | `demo.py` | runs the fictional demo data through the real pipeline | changing the demo |
@@ -145,9 +159,9 @@ Every module has the same files, so each reads the same way:
 | `main.tsx`, `App.tsx` | start the app; header, navigation, live status |
 | `routes.tsx` | the one route table: URL → page |
 | `api/client.ts` | one function per API call; `schema.ts` is generated from the API (`make contracts`) |
-| `features/watchlist/` | home: `WatchlistPage` (views, key numbers, filters, tabs), `WatchlistTable` (the feed, one row per company), `ImpactMap` (moves by sector, with filters), `KpiDetail` (the detail under a key number, e.g. the week's board, one row per move), `PriorityBoard` |
-| `features/event/` | one event: `EventPage` (header, key numbers, tabs), `Overview`, `Updates` (timeline), `Scorecard` (expected vs actual), `context.ts` (what every tab is given) |
-| `features/method/` | How it works: `MethodPage` (tabs, and the shared `Head`, `Flow`, `setting`), `MonitorStep` (sources: dumbbell chart), `ConnectStep` (events: funnel, and each type as a line with its steps), `VerifyStep` (market: forest plot against chance), `AllSettings` (every setting with its reason) |
+| `features/watchlist/` | home: `WatchlistPage` (views, key numbers, filters, tabs), `EventFeed` (the feed, one row per company), `ImpactMap` (moves by sector, with filters), `KpiDetail` (the detail under a key number, e.g. the week's board, one row per move), `PriorityBoard` |
+| `features/event/` | one event: `EventPage` (header, key numbers, tabs), `Overview`, `Updates` (timeline), `ExpectedVsActual`, `context.ts` (what every tab is given) |
+| `features/how-it-works/` | How it works: `HowItWorksPage` (tabs, and the shared `Head`, `Flow`, `setting`), one file per tab: `SourcesTab` (dumbbell chart), `EventsTab` (funnel, and each type as a line with its steps), `ReactionsTab` (forest plot against chance), and `AllSettings` (every setting with its reason) |
 | `shared/labels.ts` | every word shown to people, and every hover definition (`TERMS`) |
 | `shared/priority.ts` | the priority levels (name, order, meaning) |
 | `shared/badges.tsx`, `viz.tsx`, `ui.tsx`, `Term.tsx`, `PriceChart.tsx` | reusable parts: badges, small charts (`Sparkline` and bars), cards, tabs, loading skeleton and the light/dark `ThemeToggle`, hover definitions, the price chart (the measured window shaded) |

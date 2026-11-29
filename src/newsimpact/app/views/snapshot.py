@@ -21,7 +21,7 @@ from pydantic import Field, ValidationError
 
 from newsimpact.app.following import followed_companies
 from newsimpact.app.views.companies import CompanyCard, companies, mentions, source_names
-from newsimpact.app.views.system import TypeStats, event_types, outlet_coverage
+from newsimpact.app.views.how_it_works import TypeStats, event_types, outlet_coverage
 from newsimpact.shared.events import Model
 from newsimpact.shared.sqlite import Database
 from newsimpact.sources.models import Article, OutletCoverage

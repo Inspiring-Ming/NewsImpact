@@ -81,3 +81,28 @@ def test_a_cached_range_ending_before_its_fetch_day_is_refreshed(tmp_path: Path)
     md.daily_bars("SPY", date(2026, 1, 1), date(2026, 2, 1))
     later = md.daily_bars("SPY", date(2026, 3, 1), date(2026, 3, 20))  # past the cached end
     assert inner.calls == 2 and len(later) == 20
+
+
+def test_a_used_up_allowance_pauses_the_vendor_and_serves_stored_prices(tmp_path: Path) -> None:
+    class Refusing(CountingData):
+        refuse = False
+
+        def daily_bars(self, ticker: str, start: date, end: date) -> list[Bar]:
+            if self.refuse:
+                self.calls += 1
+                raise MarketDataUnavailable("EODHD X: HTTPStatusError (402)", 402)
+            return list(super().daily_bars(ticker, start, end))
+
+    inner = Refusing()
+    now = [datetime(2026, 3, 30, tzinfo=UTC)]
+    md = CachedMarketData(inner, Database(tmp_path / "c.db"), now=lambda: now[0])
+    md.daily_bars("X", date(2026, 3, 1), date(2026, 3, 20))
+    inner.refuse, now[0] = True, now[0] + timedelta(days=2)  # stale cache, allowance used up
+    stored = md.daily_bars("X", date(2026, 3, 1), date(2026, 4, 1))
+    for _ in range(50):  # every page element asks again: no further vendor calls
+        md.daily_bars("X", date(2026, 3, 1), date(2026, 4, 1))
+        with pytest.raises(ValueError, match="paused"):
+            md.daily_bars("NEW", date(2026, 3, 1), date(2026, 3, 20))  # nothing stored
+    assert len(stored) == 20 and inner.calls == 2  # the first refusal only
+    inner.refuse, now[0] = False, now[0] + timedelta(days=1)  # next day: asked again
+    assert len(md.daily_bars("NEW", date(2026, 3, 1), date(2026, 3, 20))) == 20

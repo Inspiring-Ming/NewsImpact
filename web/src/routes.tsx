@@ -1,7 +1,7 @@
 // The ONE route table. To add a page: add a feature folder and one entry here.
 import type { ReactNode } from "react";
 import { WatchlistPage } from "./features/watchlist/WatchlistPage";
-import { MethodPage } from "./features/method/MethodPage";
+import { HowItWorksPage } from "./features/how-it-works/HowItWorksPage";
 import { EventPage } from "./features/event/EventPage";
 
 export interface Route {
@@ -14,7 +14,7 @@ export interface Route {
 export const ROUTES: Route[] = [
   { pattern: /^#\/?$/, nav: "Watchlist", href: "#/", render: (_, k) => <WatchlistPage refreshKey={k} /> },
   { pattern: /^#\/event\/(.+)$/, render: ([id]) => <EventPage key={id} id={id} /> },
-  { pattern: /^#\/method$/, nav: "How it works", href: "#/method", render: () => <MethodPage /> },
+  { pattern: /^#\/(how-it-works|method)$/, nav: "How it works", href: "#/how-it-works", render: () => <HowItWorksPage /> },
 ];
 
 export function match(hash: string): { route: Route; params: string[] } {

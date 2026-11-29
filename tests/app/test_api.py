@@ -10,7 +10,7 @@ def test_api_contract_for_the_website() -> None:
     assert client.get("/health").json()["status"] == "ok"
 
     # Listed outlets are visible (with prior-based reliability) before any news arrives.
-    sources = client.get("/v1/sources").json()
+    sources = client.get("/v1/how-it-works").json()["sources"]
     assert {s["source"]["source_id"] for s in sources} == {"wire-alpha", "daily-markets",
                                                           "rumor-blog", "globex-ir"}  # fmt: skip
     assert client.post("/v1/monitor/run").status_code == 409  # demo needs its data first
@@ -19,16 +19,13 @@ def test_api_contract_for_the_website() -> None:
     assert client.post("/v1/demo/load").status_code == 409
     assert client.post("/v1/monitor/run").json()["last_new_articles"] == 0
 
-    overview = client.get("/v1/overview").json()
-    assert overview["articles"] == 10 and overview["llm"] == "off"
-    assert len(client.get("/v1/articles?limit=3").json()) == 3
-    assert client.get("/v1/sources/nope/reliability").status_code == 404
-    assert client.get("/v1/coverage").json()
+    status = client.get("/v1/monitor").json()  # the header: is it running, what it reads
+    assert status["articles"] == 10 and status["llm"] == "off" and status["profile"] == "demo"
 
-    coverage = {c["source_id"]: c for c in client.get("/v1/coverage").json()}
-    assert coverage["wire-alpha"]["in_stories"] > 0
-
-    companies = client.get("/v1/companies").json()
+    # The Watchlist page in one answer: the news of the last 24 hours and every company.
+    page = client.get("/v1/watchlist").json()
+    assert page["news"]["sources_enabled"] == 4 and page["news"]["source_order"]
+    companies = page["companies"]
     assert companies[0]["events"], "companies with events come first"
     globex = next(c for c in companies if c["ticker"] == "GLBX")
     assert globex["sector"] == "Consumer Discretionary" and globex["index_name"] == "market index"
@@ -50,23 +47,37 @@ def test_api_contract_for_the_website() -> None:
     assert change["research"][0]["source"] and change["expectation"]["source"]
     orbit = next(c for c in companies if c["ticker"] == "ORBT")
     assert orbit["events"] == [] and orbit["name"] == "Orbit Auto"
-    summary = client.get(f"/v1/events/{change['event_id']}/summary").json()
-    assert summary["name"] == "Globex Motors" and summary["events"][0]["updates"]
+    # The Event page in one answer: the card, its updates, the reaction check, prices.
+    event = client.get(f"/v1/events/{change['event_id']}").json()
+    assert event["company"]["name"] == "Globex Motors" and event["company"]["events"][0]["updates"]
+    assert event["storyline"]["theme"] == "leadership_crisis"
+    assert event["assessment"]["conclusion"] and event["assessment"]["provenance"]["components"]
+    assert event["prices"]["points"] and event["prices"]["benchmark"] == "MKT"
+    assert client.get("/v1/events/missing").status_code == 404
 
+    # The How it works page in one answer.
+    method = client.get("/v1/how-it-works").json()
+    assert method["llm_presets"]["quality"]["model"] == "claude-opus-5-5"
+    assert "rationale" in method["settings"]["market"]
+    assert {c["source_id"]: c for c in method["outlets"]}["wire-alpha"]["in_stories"] > 0
+
+
+def test_raw_data_for_api_users() -> None:
+    client = TestClient(create_app(build_services(Settings(env="test", profile="demo"))))
+    client.post("/v1/demo/load")
+    assert client.get("/v1/companies").json()[0]["events"]
     storylines = client.get("/v1/storylines?ticker=GLBX").json()
     assert {s["theme"] for s in storylines} == {"leadership_crisis", "product_safety"}
     crisis = next(s for s in storylines if s["theme"] == "leadership_crisis")
     assessment = client.get(f"/v1/storylines/{crisis['storyline_id']}/assessment").json()
-    assert assessment["conclusion"] and assessment["provenance"]["components"]
-    prices = client.get(f"/v1/storylines/{crisis['storyline_id']}/prices").json()
-    assert prices["points"] and prices["benchmark"] == "MKT"
+    assert assessment["conclusion"]
+    assert client.get(f"/v1/storylines/{crisis['storyline_id']}/prices").json()["points"]
     assert client.get("/v1/storylines/missing").status_code == 404
-
+    assert len(client.get("/v1/sources").json()) == 4 and client.get("/v1/coverage").json()
+    assert len(client.get("/v1/articles?limit=3").json()) == 3
+    assert client.get("/v1/sources/nope/reliability").status_code == 404
     assert client.get("/v1/calibration").json()["reactions"]
     assert client.get("/v1/evaluation").json()["examples"] >= 50
-    method = client.get("/v1/method").json()
-    assert method["llm_presets"]["quality"]["model"] == "claude-opus-5-5"
-    assert "rationale" in method["methodology"]["market"]
 
 
 def test_a_new_release_shows_at_once(tmp_path) -> None:  # type: ignore[no-untyped-def]
@@ -82,10 +93,11 @@ def test_a_new_release_shows_at_once(tmp_path) -> None:  # type: ignore[no-untyp
 def test_how_it_works_explains_its_numbers() -> None:
     client = TestClient(create_app(build_services(Settings(env="test", profile="demo"))))
     client.post("/v1/demo/load")
-    method = client.get("/v1/method").json()
-    assert method["source_priors"]["wire"]["why"] and method["prior_strength"] == 10
-    types = {t["theme"]: t for t in client.get("/v1/event-types").json()}
-    assert set(types) == {p["theme"] for p in method["playbooks"]}
+    page = client.get("/v1/how-it-works").json()
+    assert page["source_priors"]["wire"]["why"] and page["prior_strength"] == 10
+    types = {t["theme"]: t for t in page["types"]}
+    assert set(types) == {p["theme"] for p in page["event_types"]}
+    assert 0 <= page["recent_confirmed"] <= page["recent_events"]
     for t in types.values():
         assert t["window_why"] and t["steps"] and t["confirmed"] <= t["events"]
         assert all(c["finding"] and c["source"] and 0 < c["chance"] < 1 for c in t["cases"])
@@ -97,7 +109,7 @@ def test_how_it_works_explains_its_numbers() -> None:
 def test_events_carry_a_small_price_line_from_before_the_event() -> None:
     client = TestClient(create_app(build_services(Settings(env="test", profile="demo"))))
     client.post("/v1/demo/load")
-    events = [e for c in client.get("/v1/companies").json() for e in c["events"]]
+    events = [e for c in client.get("/v1/watchlist").json()["companies"] for e in c["events"]]
     lines = [e for e in events if len(e["spark"]) > 1]
     assert lines, "the demo has prices, so measured events get a line"
     e = lines[0]

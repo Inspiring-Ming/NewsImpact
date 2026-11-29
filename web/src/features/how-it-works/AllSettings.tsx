@@ -4,8 +4,8 @@ import { humanize } from "../../shared/labels";
 
 type Section = Record<string, unknown> & { rationale?: Record<string, string> };
 
-export function AllSettings({ method }: { method: S["Method"] }) {
-  const sections = Object.entries(method.methodology).filter(([, v]) => typeof v === "object") as [string, Section][];
+export function AllSettings({ page }: { page: S["HowItWorksPage"] }) {
+  const sections = Object.entries(page.settings).filter(([, v]) => typeof v === "object") as [string, Section][];
   return (
     <details className="details all-settings">
       <summary>All settings and the reason for each</summary>
@@ -22,9 +22,9 @@ export function AllSettings({ method }: { method: S["Method"] }) {
         </div>
       ))}
       <h3>Language models</h3>
-      {Object.entries(method.llm_presets).map(([name, p]) => (
+      {Object.entries(page.llm_presets).map(([name, p]) => (
         <div key={name} className="setting">
-          <b>{humanize(name)}</b> <span className="mono small">{p.model}</span>{method.llm_preset_in_use === name && " (in use)"}
+          <b>{humanize(name)}</b> <span className="mono small">{p.model}</span>{page.llm_preset_in_use === name && " (in use)"}
           <div className="small muted">{p.why}</div>
         </div>
       ))}

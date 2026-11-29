@@ -1,8 +1,7 @@
 // What opens under a key number when it is clicked: the detail behind the number, as a
 // small chart. Bars are HTML (ranked lists), so labels stay readable and every row links
 // to its event.
-import { api, type S } from "../../api/client";
-import { useApi } from "../../shared/useApi";
+import type { S } from "../../api/client";
 import { date, eventLabel, pct, vsWords } from "../../shared/labels";
 import { MoveBar } from "../../shared/viz";
 
@@ -94,12 +93,13 @@ function SourceStacks({ companies, order }: { companies: S["CompanyCard"][]; ord
   );
 }
 
-export function KpiDetail({ kpi, companies, newsCompanies, overview }: {
+export function KpiDetail({ kpi, companies, newsCompanies, news, narrowed }: {
   kpi: Kpi; companies: S["CompanyCard"][]; newsCompanies: S["CompanyCard"][];
-  overview: S["Overview"] | null; // null = the view is narrowed, so per-source totals do not apply
+  news: S["NewsToday"] | null;
+  narrowed: boolean; // a narrowed view (e.g. My companies): per-source totals do not apply
 }) {
-  const sources = useApi(api.sources);
-  const sourceOrder = (sources.data ?? []).filter((x) => x.enabled).map((x) => x.source.name.split(" - ")[0]);
+  const sourceOrder = [...(news?.source_order ?? [])];
+  const overview = narrowed ? null : news;
   const all: Ev[] = companies.flatMap((c) => c.events.map((e) => ({ c, e })));
   const lastUpdate = (e: S["EventCard"]) => e.updates[e.updates.length - 1].published_at;
   if (kpi === "events") {
@@ -158,7 +158,7 @@ export function KpiDetail({ kpi, companies, newsCompanies, overview }: {
       </div>
     );
   }
-  const bySource = Object.entries(overview?.articles_24h_by_source ?? {}).map(([label, n]) => ({ label, n })).sort((a, b) => b.n - a.n);
+  const bySource = Object.entries(overview?.by_source ?? {}).map(([label, n]) => ({ label, n })).sort((a, b) => b.n - a.n);
   const top = newsCompanies.filter((c) => c.articles_24h > 0).sort((a, b) => b.articles_24h - a.articles_24h).slice(0, 8);
   return (
     <div className={`kpi-detail ${overview ? "two" : ""}`}>

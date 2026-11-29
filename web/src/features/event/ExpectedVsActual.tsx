@@ -41,7 +41,7 @@ function Bar({ o, scale }: { o: S["ChannelObservation"]; scale: number }) {
   );
 }
 
-export function Scorecard({ assessment: a, company, card }: EventData) {
+export function ExpectedVsActual({ assessment: a, company, card }: EventData) {
   const { title } = useNames();
   const index = company.index_name;
   const checks = a.stages.flatMap((st) => st.decisions).filter((d) => ["consistent", "inconsistent", "not_significant"].includes(d.verdict));

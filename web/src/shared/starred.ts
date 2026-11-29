@@ -15,9 +15,9 @@ export function useStarred() {
   const [starred, setStarred] = useState<Set<string>>(new Set());
   const [onServer, setOnServer] = useState(false);
   useEffect(() => {
-    api.me().then((m) => {
+    api.account().then((m) => {
       setOnServer(!m.guest);
-      if (!m.guest) api.watchlist().then((t) => setStarred(new Set(t))).catch(() => undefined);
+      if (!m.guest) api.starred().then((t) => setStarred(new Set(t))).catch(() => undefined);
       else setStarred(local());
     }).catch(() => setStarred(local()));
   }, []);
@@ -30,7 +30,7 @@ export function useStarred() {
       try { localStorage.setItem(KEY, JSON.stringify([...next])); } catch { /* storage blocked: this visit only */ }
       return;
     }
-    (follow ? api.follow(ticker) : api.unfollow(ticker)).then((t) => setStarred(new Set(t))).catch(() => setStarred(starred));
+    (follow ? api.star(ticker) : api.unstar(ticker)).then((t) => setStarred(new Set(t))).catch(() => setStarred(starred));
   };
   return { starred, toggle };
 }

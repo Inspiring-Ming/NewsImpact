@@ -43,20 +43,20 @@ def test_admin_routes_need_an_admin() -> None:
     assert client.post("/v1/demo/load", headers=_as("boss-token")).status_code == 200
 
 
-def test_each_user_has_their_own_watchlist() -> None:
+def test_each_user_has_their_own_starred_companies() -> None:
     client = _client()
-    client.put("/v1/watchlist/GLBX", headers=_as("ana-token"))
-    assert client.get("/v1/watchlist", headers=_as("ana-token")).json() == ["GLBX"]
-    assert client.get("/v1/watchlist", headers=_as("boss-token")).json() == []
+    client.put("/v1/account/starred/GLBX", headers=_as("ana-token"))
+    assert client.get("/v1/account/starred", headers=_as("ana-token")).json() == ["GLBX"]
+    assert client.get("/v1/account/starred", headers=_as("boss-token")).json() == []
 
 
 def test_alert_routes_answer_per_user() -> None:
     client = _client()
-    assert client.get("/v1/alerts", headers=_as("ana-token")).json() == {"channel": "off"}
-    assert client.post("/v1/alerts/test", headers=_as("ana-token")).status_code == 409  # no channel
-    client.put("/v1/watchlist/GLBX", headers=_as("ana-token"))
-    assert client.delete("/v1/watchlist/GLBX", headers=_as("ana-token")).json() == []
-    assert client.put("/v1/watchlist/NOPE", headers=_as("ana-token")).status_code == 404
+    assert client.get("/v1/account", headers=_as("ana-token")).json()["alerts"] == "off"
+    assert client.post("/v1/account/alerts/test", headers=_as("ana-token")).status_code == 409
+    client.put("/v1/account/starred/GLBX", headers=_as("ana-token"))
+    assert client.delete("/v1/account/starred/GLBX", headers=_as("ana-token")).json() == []
+    assert client.put("/v1/account/starred/NOPE", headers=_as("ana-token")).status_code == 404
 
 
 def test_a_public_demo_lets_everyone_read_and_only_the_owner_change_things() -> None:
@@ -67,14 +67,15 @@ def test_a_public_demo_lets_everyone_read_and_only_the_owner_change_things() -> 
     settings = Settings(env="test", profile="demo", auth="demo", admin_token=SecretStr(key))
     client = TestClient(create_app(build_services(settings)))
     owner = {"Authorization": f"Bearer {key}"}
-    assert client.get("/v1/me").json() == {"user_id": "visitor", "admin": False, "guest": True}
+    assert client.get("/v1/account").json() == {"user_id": "visitor", "admin": False,
+                                                 "guest": True, "alerts": "off"}  # fmt: skip
     assert client.get("/v1/companies").status_code == 200  # reading needs no sign-in
-    assert client.put("/v1/watchlist/GLBX").status_code == 403  # the followed list is shared
+    assert client.put("/v1/account/starred/GLBX").status_code == 403  # the followed list is shared
     assert client.post("/v1/monitor/run").status_code == 403  # rounds cost money
-    assert client.post("/v1/alerts/test").status_code == 403
-    assert client.get("/v1/me", headers=owner).json()["admin"] is True
-    assert client.put("/v1/watchlist/GLBX", headers=owner).json() == ["GLBX"]
-    big = client.get("/v1/companies", headers={"Accept-Encoding": "gzip"})
+    assert client.post("/v1/account/alerts/test").status_code == 403
+    assert client.get("/v1/account", headers=owner).json()["admin"] is True
+    assert client.put("/v1/account/starred/GLBX", headers=owner).json() == ["GLBX"]
+    big = client.get("/v1/watchlist", headers={"Accept-Encoding": "gzip"})
     assert big.headers.get("content-encoding") == "gzip" or len(big.content) < 1000
     with pytest.raises(ValueError, match="at least 24"):
         build_services(
