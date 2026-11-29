@@ -37,6 +37,7 @@ from newsimpact.app.views import snapshot
 from newsimpact.app.views.briefs import ai_brief, facts_key
 from newsimpact.app.views.companies import brief_facts, newest_update
 from newsimpact.app.wiring import Services
+from newsimpact.storylines.service import last_step_at
 
 log = logging.getLogger(__name__)
 
@@ -127,7 +128,12 @@ def _track_records(svc: Services, r: RoundState) -> None:
 
 
 def _assess(svc: Services, r: RoundState) -> None:
-    r.assessments_updated = len(svc.validation.assess_and_store(svc.storyline_store.all()))
+    # Only events the pages show: older ones keep their last assessment (their reports are
+    # past the confirmation days; a new report makes the event recent again). Without this
+    # each round would re-measure every event ever stored.
+    since = snapshot.window_start(svc)
+    recent = [s for s in svc.storyline_store.all() if last_step_at(s) >= since]
+    r.assessments_updated = len(svc.validation.assess_and_store(recent))
 
 
 def _briefs(svc: Services, r: RoundState) -> None:
@@ -164,21 +170,30 @@ def run_round(svc: Services, *, skip: Collection[str] = ()) -> RoundResult:
         svc.llm.new_round()
     r = RoundState()
     seconds: dict[str, float] = {}
+    failed: list[str] = []
     for name, step in ROUND:
         if name not in skip:
             started = time.monotonic()
-            step(svc, r)
+            try:
+                step(svc, r)
+            except Exception:
+                # One failing step (a vendor down, a bad record) must not stop the rest: the
+                # pages are still published and alerts still sent with what the round has.
+                log.exception("round step failed", extra={"step": name})
+                failed.append(name)
             seconds[name] = round(time.monotonic() - started, 1)
     result = RoundResult(datetime.now(UTC), r.new_by_source, r.from_follow_up,
                          len(svc.sources.active_watches), r.assessments_updated)  # fmt: skip
     # Each step's duration, so a slow step shows in the logs before rounds overrun the schedule.
     log.info("monitor round", extra={"new": result.new_total, "follow_up": r.from_follow_up,
-                                     "seconds": seconds})  # fmt: skip
+                                     "seconds": seconds, "failed": failed})  # fmt: skip
     return result
 
 
 def run_step(svc: Services, name: str) -> None:
     """Run one step alone (a separate scheduled job or cloud function)."""
+    if svc.llm is not None:
+        svc.llm.new_round()  # per-round AI limits count from here, as in a full round
     dict(ROUND)[name](svc, RoundState())
 
 

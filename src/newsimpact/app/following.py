@@ -51,10 +51,15 @@ def decide(policy: FollowingPolicy, seen: Mapping[str, Sequence[datetime]], pinn
     companies with an event updated within keep_days (kept, so the event can be followed)."""
     since = now - timedelta(days=policy.window_days)
     mentions = {t: sum(d >= since for d in days) for t, days in seen.items()}
-    last = {t: max(days) for t, days in seen.items() if days}
+    # Latest article per company: this round's reading, else what earlier rounds remembered
+    # (`seen` covers a recent window only). Never seen at all: as good as long ago.
+    last = {**(previous.last_seen if previous else {}),
+            **{t: max(days) for t, days in seen.items() if days}}  # fmt: skip
     keep_since = now - timedelta(days=policy.keep_days)
     qualifies = {t for t, n in mentions.items() if n >= policy.min_articles}
-    kept = {t for t in (previous.followed if previous else ()) if last.get(t, now) >= keep_since}
+    long_ago = datetime.min.replace(tzinfo=now.tzinfo)
+    kept = {t for t in (previous.followed if previous else ())
+            if last.get(t, long_ago) >= keep_since}  # fmt: skip
     kept |= set(with_events)
     ranked = sorted(qualifies | kept, key=lambda t: (-mentions.get(t, 0), t))
     pins = sorted(set(pinned))

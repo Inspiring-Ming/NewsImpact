@@ -113,19 +113,23 @@ class SourcesService:
           so it is not counted as independent confirmation
         """
         self._register(source)
-        if any(seen.article_id == article.article_id for seen, _ in self._index()):
-            return False  # same URL read again (feeds repeat their items every round)
-        original = self._find_original(article)
-        if original is not None:
-            if original.source_id == source.source_id:
-                return False
+        if self._articles.get(article.article_id) is not None:
+            # Same URL read again (feeds repeat items every round; a follow-up search finds
+            # stored ones): never overwrite it or analyse it twice. One keyed lookup.
+            return False
+        original = self._find_match(article)
+        if original is not None and original.source_id == source.source_id:
+            return False  # a repeat from the same outlet
+        if original is not None and original.published_at <= article.published_at:
+            # Only an earlier article is the original: one found late (by follow-up search)
+            # is not a copy of its own copy.
             article = article.model_copy(  # point at the root, not at another copy
                 update={
                     "copy_of": original.copy_of or original.article_id,
                     "copy_of_source": original.copy_of_source or original.source_id,
                 }
             )
-        elif self._articles.exists_hash(article.content_hash):
+        elif original is None and self._articles.exists_hash(article.content_hash):
             return False  # older than the copy window: a stale repeat
         self._articles.add(article)
         self._remember(article)
@@ -136,8 +140,8 @@ class SourcesService:
         )
         return True
 
-    def _find_original(self, article: Article) -> Article | None:
-        """The earliest earlier article this one copies, within the copy window."""
+    def _find_match(self, article: Article) -> Article | None:
+        """A stored article with the same (or nearly the same) text, within the copy window."""
         sig = shingles(f"{article.title} {article.body}")
         horizon = timedelta(days=self._dup.near_duplicate_days)
         for earlier, earlier_sig in self._index():
@@ -173,8 +177,11 @@ class SourcesService:
         storyline_id = event.storyline.storyline_id
         if event.follow_up is None:
             self._watches.remove(storyline_id)
-        else:
-            self._watches.put(storyline_id, event.follow_up)
+            return
+        # Keep its place in the search rotation: an update must not jump the queue.
+        before = self._watches.all().get(storyline_id)
+        last = before.last_searched if before else None
+        self._watches.put(storyline_id, event.follow_up.model_copy(update={"last_searched": last}))
 
     def follow_up(self, now: datetime | None = None) -> int:
         """Search for the next step of open storylines: only while a storyline's window is

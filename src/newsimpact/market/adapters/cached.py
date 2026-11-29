@@ -2,9 +2,9 @@
 
 Each ticker's bars are stored once, as one range that only ever grows: a
 request outside it fetches the union, so an old event never shrinks the range
-a recent event needs. A request past the cached end is served from cache only
-if that end was already past the last fetch day and the fetch is recent
-(daily bars change once a day).
+a recent event needs. The stored end is the last day known at the fetch (never a
+future day), so a range reaching into the future is fetched again once a day while
+its days pass, and never again once they are all known.
 
 When the vendor says its call allowance is used up (`limit_reached`), no more calls are
 made until the next UTC day: one refusal must not turn into hundreds (every page asks for
@@ -27,12 +27,10 @@ class CachedMarketData:
         self,
         inner: MarketData,
         db: Database,
-        refresh_hours: float = 12,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._inner = inner
         self._c = db.collection(f"bars:{inner.version}")
-        self._refresh = timedelta(hours=refresh_hours)
         self._now = now
         self.version = inner.version
         self._paused_until: datetime | None = None  # the vendor's allowance is used up
@@ -43,10 +41,10 @@ class CachedMarketData:
         if doc:
             cached = json.loads(doc)
             c_lo, c_hi = date.fromisoformat(cached["start"]), date.fromisoformat(cached["end"])
-            fetched = datetime.fromisoformat(cached["fetched_at"])
-            recent = self._now() - fetched < self._refresh
-            fresh = end <= c_hi or (recent and c_hi >= fetched.date())
-            if c_lo <= start and fresh:
+            # Served from cache when it covers every day that can have a close by now (up to
+            # yesterday): a range reaching into the future is asked again once per new day.
+            needed_end = min(end, (self._now() - timedelta(days=1)).date())
+            if c_lo <= start and needed_end <= c_hi:
                 bars = [Bar.model_validate(b) for b in cached["bars"]]
                 return [b for b in bars if start <= b.day <= end]
             lo, hi = min(start, c_lo), max(end, c_hi)
@@ -60,8 +58,11 @@ class CachedMarketData:
             tomorrow = (self._now() + timedelta(days=1)).date()
             self._paused_until = datetime(tomorrow.year, tomorrow.month, tomorrow.day, tzinfo=UTC)
             return self._stale(doc, ticker, start, end)
+        # The range is known only up to the day before the fetch (today's close may not be
+        # out yet): storing the requested end would serve a future range from cache forever.
+        known = min(hi, (self._now() - timedelta(days=1)).date())
         self._c.put(ticker, json.dumps({
-            "start": lo.isoformat(), "end": hi.isoformat(),
+            "start": lo.isoformat(), "end": known.isoformat(),
             "fetched_at": self._now().isoformat(),
             "bars": [b.model_dump(mode="json") for b in bars],
         }))  # fmt: skip

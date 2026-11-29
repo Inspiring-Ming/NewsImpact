@@ -52,7 +52,7 @@ class StorylinesService:
         seen: set[tuple[str, str]] = set()
         absorbed = self._absorbed(event.claims)
         for claim in event.claims:
-            entity = next((e for e in claim.entities if e.ticker), None)
+            entity = _subject(claim)
             if claim.event_type == OTHER or entity is None or entity.ticker is None:
                 continue
             if (entity.ticker, claim.event_type) in absorbed:
@@ -76,7 +76,7 @@ class StorylinesService:
     def _absorbed(self, claims: Sequence[Claim]) -> set[tuple[str, str]]:
         """(ticker, event type) pairs that another event in this article absorbs: a results
         release that also announces a dividend is one event, not two."""
-        reported = {(e.ticker, c.event_type) for c in claims for e in c.entities[:1] if e.ticker}
+        reported = {(e.ticker, c.event_type) for c in claims if (e := _subject(c)) and e.ticker}
         out: set[tuple[str, str]] = set()
         for p in self._catalog.playbooks():
             for ticker, _ in {r for r in reported if r[1] in p.triggers}:
@@ -204,12 +204,15 @@ class StorylinesService:
         corroborated: bool = False,
     ) -> None:
         terms = playbook.terms_after(storyline.max_stage)
+        # Search from the newest step, not from the report that triggered this update (a late
+        # report of an earlier step must not end the search early).
+        newest = last_step_at(storyline)
         follow_up = (
             FollowUpRequest(
                 entity_name=storyline.entity_name,
                 terms=terms,
-                since=latest.published_at,
-                until=latest.published_at + timedelta(days=playbook.link_window_days),
+                since=newest,
+                until=newest + timedelta(days=playbook.link_window_days),
             )
             if terms and storyline.status is not StorylineStatus.RESOLVED
             else None
@@ -239,14 +242,27 @@ class StorylinesService:
             if stage is None:
                 continue
             storyline = self._store.latest_for(ticker, playbook.theme)
-            if storyline is None or abs(at - storyline.updated_at) > timedelta(
+            # The window counts from the newest step: more reports of a known step do not keep
+            # a story open for ever (it would swallow a new, separate event months later).
+            if storyline is None or abs(at - last_step_at(storyline)) > timedelta(
                 days=playbook.link_window_days
             ):
                 continue
             if storyline.status is StorylineStatus.RESOLVED and (
                 stage > storyline.max_stage
-                or at - storyline.updated_at > timedelta(days=self._catalog.late_report_days)
+                or at - last_step_at(storyline) > timedelta(days=self._catalog.late_report_days)
             ):
                 continue
             return storyline, playbook
         return None, None
+
+
+def last_step_at(storyline: Storyline) -> datetime:
+    """When the newest step was first reported (later reports of a step do not count)."""
+    return max(e.published_at for e in storyline.events)
+
+
+def _subject(claim: Claim) -> EntityMention | None:
+    """The company a sentence is about: the first one named with a ticker (the same choice
+    when linking a report and when deciding what another event absorbs)."""
+    return next((e for e in claim.entities if e.ticker), None)

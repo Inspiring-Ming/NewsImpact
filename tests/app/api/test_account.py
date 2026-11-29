@@ -70,12 +70,16 @@ def test_a_public_demo_lets_everyone_read_and_only_the_owner_change_things() -> 
     owner = {"Authorization": f"Bearer {key}"}
     assert client.get("/v1/account").json() == {"user_id": "visitor", "admin": False,
                                                  "guest": True, "alerts": "off"}  # fmt: skip
-    assert client.get("/v1/companies").status_code == 200  # reading needs no sign-in
+    assert client.get("/v1/watchlist").status_code == 200  # reading needs no sign-in
+    assert client.get("/v1/evaluation").status_code == 403  # raw data: signed-in API users
     assert client.put("/v1/account/starred/GLBX").status_code == 403  # the followed list is shared
     assert client.post("/v1/monitor/run").status_code == 403  # rounds cost money
     assert client.post("/v1/account/alerts/test").status_code == 403
     assert client.get("/v1/account", headers=owner).json()["admin"] is True
     assert client.put("/v1/account/starred/GLBX", headers=owner).json() == ["GLBX"]
+    assert client.get("/v1/evaluation", headers=owner).status_code == 200
+    with pytest.raises(ValueError, match="everyone admin"):
+        build_services(Settings(env="prod", profile="demo", auth="local"))
     with pytest.raises(ValueError, match="at least 24"):
         build_services(
             Settings(env="test", profile="demo", auth="demo", admin_token=SecretStr("short"))

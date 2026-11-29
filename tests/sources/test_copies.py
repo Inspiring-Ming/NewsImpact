@@ -75,3 +75,15 @@ def test_copies_point_at_the_root_and_old_stories_are_not_copies() -> None:
     by_url = {a.url: a for a in _stored(bus)}
     assert by_url["https://third.example/2"].copy_of_source == "wire"
     assert by_url[later.url].copy_of is None
+
+
+def test_a_stored_article_is_kept_and_an_original_found_late_is_not_a_copy() -> None:
+    svc, bus = _service()
+    first = _article(WIRE, STORY, hours=5)
+    assert svc.accept(WIRE, first)
+    headline_only = first.model_copy(update={"body": "CEO steps down.", "content_hash": "other"})
+    assert not svc.accept(WIRE, headline_only)  # same URL: kept as first stored, not re-read
+    earlier = _article(PAPER, STORY, hours=0)  # the original, found later by a search
+    assert svc.accept(PAPER, earlier)
+    stored = {a.url: a for a in _stored(bus)}
+    assert stored[earlier.url].copy_of is None and len(stored) == 2

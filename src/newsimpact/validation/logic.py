@@ -29,7 +29,7 @@ import math
 import statistics
 from collections import defaultdict
 from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from newsimpact.market.models import ChannelObservation
 from newsimpact.sources.models import SourceType
@@ -113,7 +113,7 @@ def check_claim(reports: Sequence[Report], policy: ValidationPolicy) -> ClaimChe
 
 def trading_days_between(earlier: datetime, later: datetime) -> int:
     """Weekdays from one date to the next (holidays ignored: a conservative overlap test)."""
-    start, end = earlier.date(), later.date()
+    start, end = earlier.astimezone(UTC).date(), later.astimezone(UTC).date()
     return sum((start + timedelta(days=i)).weekday() < 5 for i in range((end - start).days))
 
 

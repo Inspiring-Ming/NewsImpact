@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import UTC
 
 from newsimpact.shared.sqlite import Database
 from newsimpact.storylines.models import Storyline
@@ -19,7 +20,7 @@ class SqliteStorylineStore:
     def save(self, storyline: Storyline) -> None:
         self._c.put(storyline.storyline_id, storyline.model_dump_json(),
                     tag=f"{storyline.ticker}|{storyline.theme}",
-                    at=storyline.updated_at.isoformat())  # fmt: skip
+                    at=storyline.updated_at.astimezone(UTC).isoformat())  # fmt: skip
 
     def get(self, storyline_id: str) -> Storyline | None:
         doc = self._c.get(storyline_id)

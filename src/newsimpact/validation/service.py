@@ -108,6 +108,8 @@ class ValidationService:
         """Re-assess and keep the result when anything changed (new stage, matured evidence)."""
         changed = []
         for storyline in storylines:
+            if storyline.theme not in self._playbooks:
+                continue  # an event type since removed from playbooks.json: kept, not re-judged
             fresh = self.assess(storyline)
             previous = self._store.latest(storyline.storyline_id)
             if previous is None or _fingerprint(previous) != _fingerprint(fresh):

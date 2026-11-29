@@ -41,7 +41,7 @@ For live news, copy `.env.example` to `.env` (git-ignored, keys stay there) and 
 | `NI_MARKET_DATA=eodhd` + `NI_EODHD_API_KEY` | stock prices (US and ASX) |
 | `NI_LLM_PRESET=economy` + `ANTHROPIC_API_KEY` | AI reading and briefs; capped by `NI_LLM_MONTHLY_BUDGET_USD` (default $5) |
 | `NI_DISCORD_WEBHOOK_URL` | alerts for starred companies |
-| `NI_AUTH=local` (default) | one built-in admin, no sign-in: for one person on their own computer. Many users: Amazon Cognito (next step) |
+| `NI_AUTH=local` (default) | one built-in admin, no sign-in: for one person on their own computer (refused when `NI_ENV` is staging or prod). Many users: Amazon Cognito (next step) |
 
 Then `make docker` serves the site on <http://localhost:8000>.
 

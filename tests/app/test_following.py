@@ -28,7 +28,7 @@ def test_the_follow_step_decides_from_the_stored_news_and_keeps_its_decision(
     assert {c.ticker for c in followed_companies(svc)} == set(first.followed)
     assert svc.following.get() == first.model_copy(update={"discover_from": first.discover_from})
     later = refresh(svc, newest + timedelta(days=60))  # no news for two months: dropped
-    assert later is not None and set(later.followed) <= set(first.followed)
+    assert later is not None and later.followed == ()
     assert later.discover_from == first.discover_from + POLICY.discover_per_round
 
 
@@ -54,3 +54,6 @@ def test_companies_are_followed_when_the_news_names_them() -> None:
     assert feed_tickers(moved, universe, 2) == ["AAA", "BBB", "EEE", "CCC"]
     # A company with a recent event stays followed even with few articles.
     assert "EEE" in decide(policy, {}, (), None, NOW, with_events=("EEE",)).followed
+    # A followed company with no article in this round's reading at all is dropped too.
+    gone = decide(policy, {}, (), first, NOW + timedelta(days=60))
+    assert gone.followed == () and gone.last_seen["AAA"] == first.last_seen["AAA"]

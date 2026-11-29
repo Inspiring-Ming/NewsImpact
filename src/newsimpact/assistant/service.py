@@ -46,6 +46,9 @@ class AssistantService:
             return Answer(question=question, status="limit_reached",
                           text=f"Daily limit of {self._policy.questions_per_user_per_day} "
                                "questions reached; it resets tomorrow (UTC).")  # fmt: skip
+        # Counted before the model is called, so questions sent at the same time cannot all
+        # slip under the daily limit; a failed call still counts (it may have cost money).
+        self._questions.add(user_id, day)
         notebook = Notebook()
         prompt = question if event_id is None else (
             f"{question}\n(The person is looking at event_id {event_id}.)")  # fmt: skip
@@ -61,7 +64,6 @@ class AssistantService:
                 status="unavailable",
                 text="The monthly AI budget is used up; answers resume next month.",
             )
-        self._questions.add(user_id, day)
         if result is None or not result.text:
             return Answer(question=question, status="unavailable",
                           text="No answer this time (the model stopped before finishing).",

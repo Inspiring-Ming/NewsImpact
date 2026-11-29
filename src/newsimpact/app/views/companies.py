@@ -221,7 +221,7 @@ def brief_facts(c: CompanyCard, e: EventCard) -> dict[str, object]:
 def _with_guidance(svc: Services, cards: list[CompanyCard]) -> list[CompanyCard]:
     """Add each event's priority, checks, its type's track record and its brief."""
     cards = [_with_shared_moves(c) for c in cards]
-    records = type_records(svc, cards)
+    moves, cases = _case_moves(cards)
     now = datetime.now(UTC)
     out = []
     for c in cards:
@@ -231,8 +231,8 @@ def _with_guidance(svc: Services, cards: list[CompanyCard]) -> list[CompanyCard]
                                      last_update=e.last_update_at, now=now)  # fmt: skip
             e = e.model_copy(update={
                 "priority": level, "priority_reason": reason,
-                "record": _without(records.get((e.event_type, e.expectation.label)), e, svc, cards)
-                if e.expectation else None,
+                "record": _record(svc, cases, moves, (e.event_type, e.expectation.label),
+                                  skip=e.event_id) if e.expectation else None,
                 "checks": tuple(checks(url=e.latest_url, confirmed=e.verified,
                                        unusual=e.stock_move_unusual, final_on=e.final_measure_on,
                                        sector=c.sector, next_update=e.next_update,
@@ -265,32 +265,40 @@ def _with_shared_moves(card: CompanyCard) -> CompanyCard:
     )
 
 
-def _without(record: GroupRecord | None, e: EventCard, svc: Services,
-             cards: Sequence[CompanyCard]) -> GroupRecord | None:  # fmt: skip
-    """This event's case record from the OTHER events (an event is not its own evidence)."""
-    if record is None or e.stock_move is None or e.shares_move_with:
-        return record
-    return type_records(svc, cards, skip=e.event_id).get((e.event_type, record.label), record)
+CaseKey = tuple[str, str]  # (event type, case label)
+CaseMoves = dict[CaseKey, list[tuple[str, float, bool]]]  # event id, move, unusual
 
 
-def type_records(svc: Services, cards: Sequence[CompanyCard], skip: str = ""
-                 ) -> dict[tuple[str, str], GroupRecord]:  # fmt: skip
-    """(event type, case) -> how its measured events moved, against the research. A move
-    shared with another event of the same company is left out: it cannot be attributed."""
-    moves: dict[tuple[str, str], list[tuple[float, bool]]] = defaultdict(list)
-    cases: dict[tuple[str, str], Expectation] = {}
+def _case_moves(cards: Sequence[CompanyCard]) -> tuple[CaseMoves, dict[CaseKey, Expectation]]:
+    """Each case's measured moves, read once. A move shared with another event of the same
+    company is left out: it cannot be attributed."""
+    moves: CaseMoves = defaultdict(list)
+    cases: dict[CaseKey, Expectation] = {}
     for c in cards:
         for e in c.events:
             if e.expectation is None:
                 continue
             key = (e.event_type, e.expectation.label)
             cases[key] = e.expectation
-            if e.stock_move is not None and not e.shares_move_with and e.event_id != skip:
-                moves[key].append((e.stock_move, e.stock_move_unusual))
+            if e.stock_move is not None and not e.shares_move_with:
+                moves[key].append((e.event_id, e.stock_move, e.stock_move_unusual))
+    return moves, cases
+
+
+def _record(svc: Services, cases: dict[CaseKey, Expectation], moves: CaseMoves, key: CaseKey,
+            skip: str = "") -> GroupRecord:  # fmt: skip
+    """How a case's events moved, against the research; `skip` leaves one event out (an
+    event is not its own evidence)."""
     policy = svc.validation.policy
-    return {key: group_record(exp, moves[key], min_events=policy.min_events_for_calibration,
-                              z_needed=policy.significance_z)
-            for key, exp in cases.items()}  # fmt: skip
+    return group_record(cases[key], [(m, u) for i, m, u in moves[key] if i != skip],
+                        min_events=policy.min_events_for_calibration,
+                        z_needed=policy.significance_z)  # fmt: skip
+
+
+def type_records(svc: Services, cards: Sequence[CompanyCard]) -> dict[CaseKey, GroupRecord]:
+    """(event type, case) -> how its measured events moved, against the research."""
+    moves, cases = _case_moves(cards)
+    return {key: _record(svc, cases, moves, key) for key in cases}
 
 
 def expectation(svc: Services, storyline: Storyline, playbook: Playbook | None,

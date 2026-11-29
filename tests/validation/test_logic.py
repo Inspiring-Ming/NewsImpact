@@ -145,3 +145,13 @@ def test_track_records_count_confirmed_and_old_unconfirmed_reports(
     assert (records["a"].confirmed, records["a"].unconfirmed) == (1, 1)
     assert (records["b"].confirmed, records["b"].unconfirmed) == (1, 0)
     assert "c" not in records
+
+
+def test_trading_days_are_counted_on_utc_dates() -> None:
+    from datetime import timedelta, timezone
+
+    from newsimpact.validation.logic import trading_days_between
+
+    sydney = timezone(timedelta(hours=11))
+    saturday_morning_sydney = datetime(2026, 3, 21, 8, tzinfo=sydney)  # Friday 21:00 UTC
+    assert trading_days_between(saturday_morning_sydney, datetime(2026, 3, 23, 12, tzinfo=UTC)) == 1

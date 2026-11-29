@@ -23,7 +23,9 @@ public address changes:
 * Changing followed companies and testing alerts need a non-guest user (`member_user`);
   rounds and data loading stay admin-only. Visitors keep their stars in their own browser
   (localStorage), so they change nothing for anyone else; `GET /v1/me` tells the website
-  what to show (no "Update now" for visitors).
+  what to show (no "Update now" for visitors). The raw data API (`routes/data.py`) is for
+  signed-in API users too: some of its calls fetch prices from the paid vendor or compute
+  over every event. `NI_AUTH=local` refuses to start when `NI_ENV` is staging or prod.
 * Responses are gzip-compressed; the snapshot is kept in memory until a round replaces it,
   and `/v1/companies` serves JSON made once per snapshot.
 * Dates for "pending" use UTC.

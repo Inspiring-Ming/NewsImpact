@@ -11,27 +11,27 @@ from newsimpact.storylines.models import FollowUpRequest
 
 class InMemoryArticleStore:
     def __init__(self) -> None:
-        self._articles: list[Article] = []
+        self._by_id: dict[str, Article] = {}
         self._hashes: set[str] = set()
 
     def add(self, article: Article) -> None:
-        self._articles.append(article)
+        self._by_id[article.article_id] = article
         self._hashes.add(article.content_hash)
 
     def exists_hash(self, content_hash: str) -> bool:
         return content_hash in self._hashes
 
     def recent(self, limit: int) -> Sequence[Article]:
-        return sorted(self._articles, key=lambda a: a.published_at, reverse=True)[:limit]
+        return sorted(self._by_id.values(), key=lambda a: a.published_at, reverse=True)[:limit]
 
     def since(self, after: datetime) -> Sequence[Article]:
-        return [a for a in self.recent(len(self._articles)) if a.published_at >= after]
+        return [a for a in self.recent(len(self._by_id)) if a.published_at >= after]
 
     def get(self, article_id: str) -> Article | None:
-        return next((a for a in self._articles if a.article_id == article_id), None)
+        return self._by_id.get(article_id)
 
     def count(self) -> int:
-        return len(self._articles)
+        return len(self._by_id)
 
 
 class InMemorySeenSources:

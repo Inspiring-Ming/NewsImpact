@@ -181,3 +181,22 @@ def test_a_dividend_announced_with_results_is_part_of_the_results_event() -> Non
         ("GLBX", "capital_return_down"),
     }
     assert service._absorbed(claims[1:]) == set()  # a dividend on its own is its own event
+
+
+def test_repeat_reports_do_not_keep_a_story_open_and_follow_up_counts_from_the_newest_step() -> (
+    None
+):
+    h = Harness()
+    suit = h.news("litigation", source="a")  # day 0, window 180 days
+    for i, day in enumerate((100, 170)):  # other outlets keep reporting the same lawsuit
+        h.news("litigation", days=day, source=f"repeat-{i}")
+    new_case = h.news("litigation", days=200, source="b")  # a new lawsuit, 200 days on
+    assert suit and new_case and new_case.is_new
+    assert new_case.storyline.storyline_id != suit.storyline.storyline_id
+    # A late report of an earlier step: the follow-up window stays on the newest step.
+    h2 = Harness()
+    h2.news("leadership_apology", source="a")
+    h2.news("leadership_departure", days=20, source="a")
+    late = h2.news("leadership_apology", days=25, source="c")
+    assert late and late.follow_up
+    assert late.follow_up.since == late.storyline.events[-1].published_at  # the departure

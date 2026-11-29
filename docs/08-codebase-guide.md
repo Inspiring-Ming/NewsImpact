@@ -88,7 +88,7 @@ browser ─▶ web/src/routes.tsx ─▶ features/<page>/ ─▶ shared/useApi +
 | on every page | `shared/starred.ts`, `StatusBar`, `AskBot` | `/v1/account`, `/v1/monitor`, `/v1/assistant` | `routes/account.py`, `monitor.py`, `assistant.py` |
 
 `routes/data.py` holds raw data for API users and tools (companies, storylines, sources,
-articles, calibration, evaluation); the website does not use it.
+articles, calibration, evaluation); the website does not use it, and demo visitors may not.
 
 Example, the watchlist: `WatchlistPage.tsx` calls `api.watchlist()` →
 `GET /v1/watchlist` → `routes/watchlist.py` → `views/snapshot.latest()`, the

@@ -143,8 +143,16 @@ EVENT_BUSES: dict[str, Callable[[Settings], EventBus]] = {
 
 
 # ------------------------------------------------------------ sign-in
+def _local(s: Settings) -> Authenticator:
+    # One built-in admin with no sign-in: right on your own computer, wrong on a server
+    # anyone can reach (everyone would be the admin).
+    if s.env in ("staging", "prod"):
+        raise ValueError("NI_AUTH=local gives everyone admin rights; use demo on a server")
+    return LocalSingleUser()
+
+
 AUTH: dict[str, Callable[[Settings], Authenticator]] = {
-    "local": lambda s: LocalSingleUser(),
+    "local": _local,
     "demo": lambda s: PublicDemo(s.admin_token.get_secret_value() if s.admin_token else ""),
 }
 

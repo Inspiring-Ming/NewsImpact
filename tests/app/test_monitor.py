@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from newsimpact.app.config import Settings
 from newsimpact.app.monitor import BackgroundMonitor
 from newsimpact.app.views import snapshot
@@ -68,3 +70,18 @@ def test_background_monitor_runs_on_its_timer_and_stops() -> None:
         time.sleep(0.1)
     monitor.stop()
     assert monitor.last is not None
+
+
+def test_a_failing_step_does_not_stop_the_round(monkeypatch: pytest.MonkeyPatch) -> None:
+    from newsimpact.app import monitor
+
+    svc = build_services(Settings(env="test", profile="demo"))
+
+    def broken(*_: object) -> None:
+        raise RuntimeError("vendor down")
+
+    steps = dict(monitor.ROUND)
+    monkeypatch.setattr(monitor, "ROUND", (("collect", steps["collect"]), ("follow", broken),
+                                           ("publish", steps["publish"])))  # fmt: skip
+    monitor.run_round(svc)
+    assert snapshot.latest(svc).companies  # published after the failed step

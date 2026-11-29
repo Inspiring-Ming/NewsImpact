@@ -4,9 +4,10 @@ checks (calibration across events, reading accuracy on the labelled set)."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import TypeAdapter
 
+from newsimpact.app.api.auth import member_user
 from newsimpact.app.api.context import ApiContext
 from newsimpact.app.views import snapshot
 from newsimpact.app.views.companies import CompanyCard
@@ -32,7 +33,9 @@ class Calibration(Model):
 
 
 def router(api: ApiContext) -> APIRouter:
-    r = APIRouter()
+    # For signed-in API users, not public demo visitors: some calls fetch prices from the
+    # paid vendor or compute over every event, which an anonymous crowd must not trigger.
+    r = APIRouter(dependencies=[Depends(member_user(api))])
     svc = api.svc
 
     @r.get("/v1/companies", response_model=list[CompanyCard])
@@ -82,8 +85,8 @@ def router(api: ApiContext) -> APIRouter:
         return list(snapshot.latest(svc).outlets)
 
     @r.get("/v1/articles", response_model=list[Article])
-    def recent_articles(limit: int = 50) -> list[Article]:
-        return list(svc.articles.recent(min(limit, 200)))
+    def recent_articles(limit: int = Query(50, ge=1, le=200)) -> list[Article]:
+        return list(svc.articles.recent(limit))
 
     @r.get("/v1/calibration", response_model=Calibration)
     def calibration() -> Calibration:

@@ -99,13 +99,17 @@ def coverage_window_days(svc: Services) -> int:
     return int(raw["coverage"]["window_days"])
 
 
-def window_articles(svc: Services) -> Sequence[Article]:
-    """The pages window: the last `pages.window_days` of news we have (ending at the newest
-    stored article, which is now on a live system; the demo's news is dated in the past)."""
+def window_start(svc: Services) -> datetime:
+    """Start of the pages window: the last `pages.window_days` of news we have (ending at the
+    newest stored article, which is now on a live system; the demo's news is dated in the past)."""
     raw = json.loads((svc.settings.reference_dir / "methodology.json").read_text())
     newest = svc.articles.recent(1)
     end = newest[0].published_at if newest else datetime.now(UTC)
-    return svc.articles.since(end - timedelta(days=int(raw["pages"]["window_days"])))
+    return end - timedelta(days=int(raw["pages"]["window_days"]))
+
+
+def window_articles(svc: Services) -> Sequence[Article]:
+    return svc.articles.since(window_start(svc))
 
 
 def current_cards(svc: Services) -> list[CompanyCard]:

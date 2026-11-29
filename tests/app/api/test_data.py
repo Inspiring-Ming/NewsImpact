@@ -17,5 +17,6 @@ def test_sources_articles_and_the_research_checks(site: TestClient) -> None:
     assert len(site.get("/v1/sources").json()) == 4 and site.get("/v1/coverage").json()
     assert site.get("/v1/sources/nope/reliability").status_code == 404
     assert len(site.get("/v1/articles?limit=3").json()) == 3
+    assert site.get("/v1/articles?limit=0").status_code == 422
     assert site.get("/v1/calibration").json()["reactions"]
     assert site.get("/v1/evaluation").json()["examples"] >= 50

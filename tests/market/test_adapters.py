@@ -106,3 +106,26 @@ def test_a_used_up_allowance_pauses_the_vendor_and_serves_stored_prices(tmp_path
     assert len(stored) == 20 and inner.calls == 2  # the first refusal only
     inner.refuse, now[0] = False, now[0] + timedelta(days=1)  # next day: asked again
     assert len(md.daily_bars("NEW", date(2026, 3, 1), date(2026, 3, 20))) == 20
+
+
+def test_a_range_reaching_into_the_future_is_fetched_again_as_its_days_pass(
+    tmp_path: Path,
+) -> None:
+    class UpToNow(CountingData):  # the vendor only has closes up to the day before "now"
+        def daily_bars(self, ticker: str, start: date, end: date) -> list[Bar]:
+            last = min(end, now[0].date() - timedelta(days=1))
+            return list(super().daily_bars(ticker, start, last))
+
+    inner = UpToNow()
+    now = [datetime(2026, 3, 11, tzinfo=UTC)]
+    md = CachedMarketData(inner, Database(tmp_path / "c.db"), now=lambda: now[0])
+    window = (date(2026, 3, 1), date(2026, 3, 25))  # an event's window, partly in the future
+    assert md.daily_bars("X", *window)[-1].day == date(2026, 3, 10)
+    md.daily_bars("X", *window)
+    assert inner.calls == 1  # same day: from cache
+    now[0] = datetime(2026, 3, 20, tzinfo=UTC)
+    assert md.daily_bars("X", *window)[-1].day == date(2026, 3, 19)  # not stuck at 10 Mar
+    now[0] = datetime(2026, 4, 1, tzinfo=UTC)
+    md.daily_bars("X", *window)
+    md.daily_bars("X", *window)
+    assert inner.calls == 3  # all days known: never asked again

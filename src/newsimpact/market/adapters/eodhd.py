@@ -52,7 +52,7 @@ class EodhdMarketData:
             )  # fmt: skip
             resp.raise_for_status()
             rows = sorted(resp.json(), key=lambda r: r["date"])
-        except (httpx.HTTPError, ValueError, KeyError) as exc:
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:  # TypeError: error JSON
             status = getattr(getattr(exc, "response", None), "status_code", "no response")
             raise MarketDataUnavailable(
                 f"EODHD {symbol}: {type(exc).__name__} ({status})", status

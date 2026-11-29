@@ -52,3 +52,18 @@ def test_a_move_across_close_updates_is_pending_until_its_days_have_traded(
                       model_version="t")  # fmt: skip
     a = service.assess(story)
     assert a.combined_reaction is None and a.combined_pending  # not silently dropped
+
+
+def test_an_event_type_since_removed_is_kept_but_not_judged(
+    validation_policy: ValidationPolicy,
+) -> None:
+    catalog = JsonPlaybookCatalog.from_file(PLAYBOOKS)
+    provenance = Provenance(components={}, reference_data={})
+    service = ValidationService(catalog, TooEarlyForTheLastUpdate(), InMemoryAssessmentStore(),
+                                validation_policy, provenance)  # fmt: skip
+    event = _event(0, "rumour", "retired_type", 0)
+    story = Storyline(storyline_id="old", ticker="NVDA", entity_name="Nvidia",
+                      theme="retired_theme", status=StorylineStatus.RESOLVED, events=(event,),
+                      current_stage=0, max_stage=0, opened_at=T, updated_at=T,
+                      model_version="t")  # fmt: skip
+    assert service.assess_and_store([story]) == []  # no crash, nothing stored
