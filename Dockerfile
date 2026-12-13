@@ -9,7 +9,7 @@ COPY web/ ./
 RUN npm run build
 
 # 2. Python dependencies and package
-FROM python:3.12-slim AS build
+FROM python:3.13-slim AS build
 COPY --from=ghcr.io/astral-sh/uv:0.5.11 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/opt/venv
 WORKDIR /app
@@ -19,7 +19,7 @@ COPY src ./src
 RUN uv sync --no-dev --extra anthropic
 
 # 3. Runtime: no build tools, non-root user
-FROM python:3.12-slim
+FROM python:3.13-slim
 # Latest Debian security fixes (e.g. zlib) - the base image can lag behind them.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 10001 app
